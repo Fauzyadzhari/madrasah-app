@@ -1,0 +1,3111 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sistem Informasi Madrasah - MTs Miftahul Huda</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        /* Existing CSS styles from your original file */
+        .fade-in { animation: fadeIn 0.5s ease-in; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(20px); } to { opacity: 1; transform: translateY(0); } }
+        .loading { animation: spin 1s linear infinite; }
+        @keyframes spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+        .sync-status { 
+            position: fixed; 
+            top: 80px; 
+            right: 10px; 
+            left: 10px;
+            z-index: 1000; 
+            padding: 12px 20px; 
+            border-radius: 12px; 
+            font-weight: 500; 
+            box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+            transition: all 0.3s ease;
+            text-align: center;
+        }
+        @media (min-width: 768px) {
+            .sync-status {
+                left: auto;
+                right: 20px;
+                text-align: left;
+            }
+        }
+        .sync-success { background: linear-gradient(135deg, #10B981, #059669); color: white; }
+        .sync-error { background: linear-gradient(135deg, #EF4444, #DC2626); color: white; }
+        .sync-loading { background: linear-gradient(135deg, #3B82F6, #2563EB); color: white; }
+        .tab-btn.active { border-bottom: 2px solid #3B82F6; color: #3B82F6; }
+        .status-indicator {
+            width: 12px;
+            height: 12px;
+            border-radius: 50%;
+            display: inline-block;
+            margin-right: 8px;
+        }
+        .status-online { background: #10b981; }
+        .status-offline { background: #ef4444; }
+        .status-pending { background: #f59e0b; animation: pulse 2s infinite; }
+        @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.5; } }
+        .glass-effect {
+            background: rgba(255, 255, 255, 0.95);
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+        }
+        .floating-animation {
+            animation: float 6s ease-in-out infinite;
+        }
+        @keyframes float {
+            0%, 100% { transform: translateY(0px); }
+            50% { transform: translateY(-20px); }
+        }
+        .gradient-text {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+        .card-hover {
+            transition: all 0.3s ease;
+        }
+        .card-hover:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05);
+        }
+        
+        /* Mobile-specific optimizations */
+        @media (max-width: 768px) {
+            .card-hover:hover {
+                transform: none;
+                box-shadow: none;
+            }
+            .card-hover:active {
+                transform: scale(0.98);
+                transition: transform 0.1s ease;
+            }
+            
+            /* Better touch targets */
+            button, .tab-btn, input, select {
+                min-height: 44px;
+                touch-action: manipulation;
+            }
+            
+            /* Prevent zoom on input focus */
+            input, select, textarea {
+                font-size: 16px;
+            }
+            
+            /* Smooth scrolling for mobile */
+            * {
+                -webkit-overflow-scrolling: touch;
+            }
+            
+            /* Hide floating animations on mobile for better performance */
+            .floating-animation {
+                animation: none;
+            }
+        }
+        
+        /* Improved mobile table scrolling */
+        .table-container {
+            overflow-x: auto;
+            -webkit-overflow-scrolling: touch;
+            scrollbar-width: thin;
+        }
+        
+        .table-container::-webkit-scrollbar {
+            height: 6px;
+        }
+        
+        .table-container::-webkit-scrollbar-track {
+            background: #f1f5f9;
+            border-radius: 3px;
+        }
+        
+        .table-container::-webkit-scrollbar-thumb {
+            background: #cbd5e1;
+            border-radius: 3px;
+        }
+        
+        /* Mobile-friendly modal */
+        @media (max-width: 640px) {
+            .modal-content {
+                margin: 10px;
+                max-height: 90vh;
+                overflow-y: auto;
+            }
+        }
+    </style>
+</head>
+<body class="bg-gradient-to-br from-blue-50 via-indigo-50 to-purple-50 min-h-screen">
+    <!-- Sync Status Notification -->
+    <div id="syncStatus" class="sync-status hidden">
+        <i class="fas fa-sync-alt mr-2"></i>
+        <span id="syncMessage">Sinkronisasi...</span>
+    </div>
+
+    <!-- Header -->
+    <header class="bg-white shadow-xl border-b-4 border-gradient-to-r from-blue-500 to-purple-600">
+        <div class="container mx-auto px-4 py-3">
+            <div class="flex justify-between items-center">
+                <div class="flex items-center space-x-3">
+                    <div class="relative">
+                        <div class="w-12 h-12 md:w-16 md:h-16 bg-gradient-to-r from-blue-600 to-purple-600 rounded-full flex items-center justify-center shadow-lg">
+                            <i class="fas fa-graduation-cap text-lg md:text-2xl text-white"></i>
+                        </div>
+                        <div class="absolute -top-1 -right-1 w-5 h-5 md:w-6 md:h-6 bg-green-400 rounded-full flex items-center justify-center">
+                            <i class="fas fa-check text-white text-xs"></i>
+                        </div>
+                    </div>
+                    <div class="min-w-0 flex-1">
+                        <h1 class="text-lg md:text-2xl font-bold gradient-text truncate">Sistem Informasi Madrasah</h1>
+                        <p class="text-xs md:text-sm text-gray-600 flex items-center">
+                            <i class="fas fa-school mr-1 md:mr-2 text-blue-500"></i>
+                            <span class="truncate">MTs Miftahul Huda</span>
+                        </p>
+                    </div>
+                </div>
+                <div id="userInfo" class="hidden items-center space-x-2 md:space-x-6">
+                    <!-- Connection Status - Hidden on mobile -->
+                    <div class="hidden md:flex items-center space-x-2 bg-green-50 px-3 py-2 rounded-full">
+                        <span class="status-indicator status-online" id="connectionIndicator"></span>
+                        <span class="text-sm font-medium text-green-700" id="connectionStatus">Online</span>
+                    </div>
+                    <!-- Date and Time Display - Simplified on mobile -->
+                    <div class="text-center bg-blue-50 px-2 md:px-4 py-2 rounded-xl">
+                        <div id="currentTime" class="text-sm md:text-lg font-bold text-blue-600"></div>
+                        <div id="currentDate" class="text-xs text-gray-600 hidden md:block"></div>
+                    </div>
+                    <!-- Divider - Hidden on mobile -->
+                    <div class="border-l border-gray-300 h-12 hidden md:block"></div>
+                    <!-- User Info -->
+                    <div class="flex items-center space-x-2 md:space-x-3">
+                        <div class="w-8 h-8 md:w-10 md:h-10 bg-gradient-to-r from-purple-500 to-pink-500 rounded-full flex items-center justify-center">
+                            <i class="fas fa-user text-white text-sm md:text-base"></i>
+                        </div>
+                        <div class="hidden md:block">
+                            <span id="userName" class="text-gray-800 font-semibold block"></span>
+                            <span id="userRole" class="text-xs text-gray-500"></span>
+                        </div>
+                    </div>
+                    <!-- Logout Button -->
+                    <button onclick="logout()" class="bg-gradient-to-r from-red-500 to-red-600 hover:from-red-600 hover:to-red-700 text-white px-3 md:px-4 py-2 rounded-xl transition-all duration-300 shadow-lg">
+                        <i class="fas fa-sign-out-alt md:mr-2"></i>
+                        <span class="hidden md:inline">Logout</span>
+                    </button>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- Login Form -->
+    <div id="loginSection" class="min-h-screen flex items-center justify-center bg-gradient-to-br from-blue-50 to-indigo-100">
+        <div class="max-w-md w-full mx-4">
+            <!-- Login Card -->
+            <div class="bg-white rounded-2xl shadow-xl p-8 fade-in">
+                <!-- Simple Logo and Welcome -->
+                <div class="text-center mb-8">
+                    <div class="w-20 h-20 bg-gradient-to-r from-blue-500 to-purple-600 rounded-full flex items-center justify-center mb-6 mx-auto shadow-lg">
+                        <i class="fas fa-graduation-cap text-3xl text-white"></i>
+                    </div>
+                    
+                    <h2 class="text-3xl font-bold text-gray-800 mb-2">Selamat Datang!</h2>
+                    <p class="text-gray-600 text-lg mb-1">Sistem Informasi Madrasah</p>
+                    <p class="text-gray-500">MTs Miftahul Huda</p>
+                </div>
+                
+                <form id="loginForm" class="space-y-6">
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-2">
+                            <i class="fas fa-user mr-2 text-blue-500"></i>Username
+                        </label>
+                        <input type="text" id="username" required 
+                               class="w-full px-4 py-3 bg-gray-50 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-all duration-300"
+                               placeholder="Masukkan username Anda">
+                    </div>
+                    
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-2">
+                            <i class="fas fa-lock mr-2 text-blue-500"></i>Password
+                        </label>
+                        <input type="password" id="password" required 
+                               class="w-full px-4 py-3 bg-gray-50 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-all duration-300"
+                               placeholder="Masukkan password Anda">
+                    </div>
+                    
+                    <button type="submit" class="w-full bg-gradient-to-r from-blue-600 to-purple-600 hover:from-blue-700 hover:to-purple-700 text-white py-3 rounded-lg font-medium text-lg transition-all duration-300 shadow-lg hover:shadow-xl">
+                        <i class="fas fa-sign-in-alt mr-2"></i>Masuk ke Sistem
+                    </button>
+                </form>
+                
+                <!-- Simple Motivational Quote -->
+                <div class="mt-6 bg-blue-50 rounded-lg p-4 border-l-4 border-blue-400">
+                    <p class="text-sm font-medium text-gray-700 mb-1">
+                        <i class="fas fa-lightbulb mr-2 text-blue-500"></i>Motivasi Hari Ini:
+                    </p>
+                    <div class="text-sm text-gray-600 italic" id="loginMotivation">
+                        <!-- Motivational quote will be loaded here -->
+                    </div>
+                </div>
+            </div>
+            
+            <!-- Simple Footer -->
+            <div class="text-center mt-6">
+                <div class="bg-white rounded-lg p-4 shadow-md">
+                    <p class="text-gray-700 text-sm font-medium">
+                        Dikembangkan oleh <span class="text-blue-600 font-semibold">Gail & Co.</span>
+                    </p>
+                    <p class="text-gray-500 text-xs mt-1">
+                        <i class="fas fa-graduation-cap mr-1"></i>Sistem Informasi Madrasah Terpadu
+                    </p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Admin Dashboard -->
+    <div id="adminDashboard" class="hidden container mx-auto px-4 py-8">
+        <!-- Navigation Tabs -->
+        <div class="bg-white rounded-2xl shadow-xl mb-6 md:mb-8 overflow-hidden">
+            <div class="flex border-b overflow-x-auto scrollbar-hide">
+                <button onclick="showTab('dashboard')" class="tab-btn active px-4 md:px-6 py-3 md:py-4 font-medium border-b-2 border-blue-500 text-blue-600 whitespace-nowrap transition-all duration-300 text-sm md:text-base min-w-max">
+                    <i class="fas fa-tachometer-alt mr-1 md:mr-2"></i>
+                    <span class="hidden sm:inline">Dashboard</span>
+                    <span class="sm:hidden">Home</span>
+                </button>
+                <button onclick="showTab('siswa')" class="tab-btn px-4 md:px-6 py-3 md:py-4 font-medium text-gray-600 hover:text-blue-600 whitespace-nowrap transition-all duration-300 text-sm md:text-base min-w-max">
+                    <i class="fas fa-users mr-1 md:mr-2"></i>
+                    <span class="hidden sm:inline">Data Siswa</span>
+                    <span class="sm:hidden">Siswa</span>
+                </button>
+                <button onclick="showTab('absensi')" class="tab-btn px-4 md:px-6 py-3 md:py-4 font-medium text-gray-600 hover:text-blue-600 whitespace-nowrap transition-all duration-300 text-sm md:text-base min-w-max">
+                    <i class="fas fa-calendar-check mr-1 md:mr-2"></i>
+                    <span>Absensi</span>
+                </button>
+                <button onclick="showTab('nilai')" class="tab-btn px-4 md:px-6 py-3 md:py-4 font-medium text-gray-600 hover:text-blue-600 whitespace-nowrap transition-all duration-300 text-sm md:text-base min-w-max">
+                    <i class="fas fa-chart-line mr-1 md:mr-2"></i>
+                    <span>Nilai</span>
+                </button>
+                <button onclick="showTab('laporan')" class="tab-btn px-4 md:px-6 py-3 md:py-4 font-medium text-gray-600 hover:text-blue-600 whitespace-nowrap transition-all duration-300 text-sm md:text-base min-w-max">
+                    <i class="fas fa-file-alt mr-1 md:mr-2"></i>
+                    <span>Laporan</span>
+                </button>
+                <button onclick="showTab('analisa')" class="tab-btn px-4 md:px-6 py-3 md:py-4 font-medium text-gray-600 hover:text-blue-600 whitespace-nowrap transition-all duration-300 text-sm md:text-base min-w-max">
+                    <i class="fas fa-chart-bar mr-1 md:mr-2"></i>
+                    <span>Analisa</span>
+                </button>
+                <button onclick="showTab('materi')" class="tab-btn px-4 md:px-6 py-3 md:py-4 font-medium text-gray-600 hover:text-blue-600 whitespace-nowrap transition-all duration-300 text-sm md:text-base min-w-max">
+                    <i class="fas fa-book mr-1 md:mr-2"></i>
+                    <span>Materi</span>
+                </button>
+            </div>
+        </div>
+
+        <!-- Dashboard Tab -->
+        <div id="dashboardTab" class="tab-content">
+            <!-- Stats Cards -->
+            <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 md:gap-6 mb-6 md:mb-8">
+                <div class="bg-gradient-to-r from-blue-500 to-blue-600 rounded-xl md:rounded-2xl shadow-xl p-4 md:p-6 text-white card-hover">
+                    <div class="flex flex-col md:flex-row md:items-center md:justify-between">
+                        <div class="mb-2 md:mb-0">
+                            <p class="text-blue-100 text-xs md:text-sm font-medium">Total Siswa</p>
+                            <p class="text-2xl md:text-3xl font-bold" id="totalSiswa">0</p>
+                            <p class="text-blue-100 text-xs mt-1 hidden md:block">Siswa terdaftar</p>
+                        </div>
+                        <div class="bg-white bg-opacity-20 p-2 md:p-3 rounded-full self-end md:self-auto">
+                            <i class="fas fa-users text-lg md:text-2xl"></i>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="bg-gradient-to-r from-green-500 to-green-600 rounded-xl md:rounded-2xl shadow-xl p-4 md:p-6 text-white card-hover">
+                    <div class="flex flex-col md:flex-row md:items-center md:justify-between">
+                        <div class="mb-2 md:mb-0">
+                            <p class="text-green-100 text-xs md:text-sm font-medium">Hadir Hari Ini</p>
+                            <p class="text-2xl md:text-3xl font-bold" id="hadirHariIni">0</p>
+                            <p class="text-green-100 text-xs mt-1 hidden md:block">Siswa hadir</p>
+                        </div>
+                        <div class="bg-white bg-opacity-20 p-2 md:p-3 rounded-full self-end md:self-auto">
+                            <i class="fas fa-check-circle text-lg md:text-2xl"></i>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="bg-gradient-to-r from-yellow-500 to-orange-500 rounded-xl md:rounded-2xl shadow-xl p-4 md:p-6 text-white card-hover">
+                    <div class="flex flex-col md:flex-row md:items-center md:justify-between">
+                        <div class="mb-2 md:mb-0">
+                            <p class="text-yellow-100 text-xs md:text-sm font-medium">Tidak Hadir</p>
+                            <p class="text-2xl md:text-3xl font-bold" id="tidakHadir">0</p>
+                            <p class="text-yellow-100 text-xs mt-1 hidden md:block">Siswa tidak hadir</p>
+                        </div>
+                        <div class="bg-white bg-opacity-20 p-2 md:p-3 rounded-full self-end md:self-auto">
+                            <i class="fas fa-exclamation-triangle text-lg md:text-2xl"></i>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="bg-gradient-to-r from-purple-500 to-purple-600 rounded-xl md:rounded-2xl shadow-xl p-4 md:p-6 text-white card-hover">
+                    <div class="flex flex-col md:flex-row md:items-center md:justify-between">
+                        <div class="mb-2 md:mb-0">
+                            <p class="text-purple-100 text-xs md:text-sm font-medium">Tingkat Kehadiran</p>
+                            <p class="text-2xl md:text-3xl font-bold" id="persentaseKehadiran">0%</p>
+                            <p class="text-purple-100 text-xs mt-1 hidden md:block">Rata-rata kehadiran</p>
+                        </div>
+                        <div class="bg-white bg-opacity-20 p-2 md:p-3 rounded-full self-end md:self-auto">
+                            <i class="fas fa-percentage text-lg md:text-2xl"></i>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+
+
+            <!-- Quick Actions -->
+            <div class="bg-white rounded-2xl shadow-xl p-6">
+                <h3 class="text-xl font-bold text-gray-800 mb-6 flex items-center">
+                    <i class="fas fa-bolt mr-3 text-yellow-500"></i>Aksi Cepat
+                </h3>
+                <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+                    <button onclick="showTab('siswa')" class="bg-gradient-to-r from-blue-500 to-blue-600 hover:from-blue-600 hover:to-blue-700 text-white p-4 rounded-xl transition-all duration-300 transform hover:scale-105">
+                        <i class="fas fa-user-plus text-2xl mb-2"></i>
+                        <p class="font-medium">Tambah Siswa</p>
+                    </button>
+                    <button onclick="showTab('absensi')" class="bg-gradient-to-r from-green-500 to-green-600 hover:from-green-600 hover:to-green-700 text-white p-4 rounded-xl transition-all duration-300 transform hover:scale-105">
+                        <i class="fas fa-calendar-check text-2xl mb-2"></i>
+                        <p class="font-medium">Input Absensi</p>
+                    </button>
+                    <button onclick="showTab('nilai')" class="bg-gradient-to-r from-purple-500 to-purple-600 hover:from-purple-600 hover:to-purple-700 text-white p-4 rounded-xl transition-all duration-300 transform hover:scale-105">
+                        <i class="fas fa-chart-line text-2xl mb-2"></i>
+                        <p class="font-medium">Input Nilai</p>
+                    </button>
+                    <button onclick="showTab('laporan')" class="bg-gradient-to-r from-orange-500 to-red-500 hover:from-orange-600 hover:to-red-600 text-white p-4 rounded-xl transition-all duration-300 transform hover:scale-105">
+                        <i class="fas fa-download text-2xl mb-2"></i>
+                        <p class="font-medium">Download Laporan</p>
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Data Siswa Tab -->
+        <div id="siswaTab" class="tab-content hidden">
+            <div class="bg-white rounded-2xl shadow-xl p-6">
+                <div class="flex justify-between items-center mb-6">
+                    <h3 class="text-2xl font-bold text-gray-800 flex items-center">
+                        <i class="fas fa-users mr-3 text-blue-600"></i>Data Siswa
+                    </h3>
+                    <button onclick="showAddSiswaModal()" class="bg-gradient-to-r from-blue-600 to-blue-700 hover:from-blue-700 hover:to-blue-800 text-white px-6 py-3 rounded-xl font-medium transition-all duration-300 transform hover:scale-105 shadow-lg">
+                        <i class="fas fa-plus mr-2"></i>Tambah Siswa
+                    </button>
+                </div>
+                
+                <div class="table-container">
+                    <table class="w-full table-auto min-w-full">
+                        <thead class="bg-gradient-to-r from-gray-50 to-gray-100">
+                            <tr>
+                                <th class="px-3 md:px-6 py-3 md:py-4 text-left text-xs md:text-sm font-semibold text-gray-700">NIS</th>
+                                <th class="px-3 md:px-6 py-3 md:py-4 text-left text-xs md:text-sm font-semibold text-gray-700">Nama Lengkap</th>
+                                <th class="px-3 md:px-6 py-3 md:py-4 text-left text-xs md:text-sm font-semibold text-gray-700">Kelas</th>
+                                <th class="px-3 md:px-6 py-3 md:py-4 text-left text-xs md:text-sm font-semibold text-gray-700">Status</th>
+                                <th class="px-3 md:px-6 py-3 md:py-4 text-left text-xs md:text-sm font-semibold text-gray-700">Aksi</th>
+                            </tr>
+                        </thead>
+                        <tbody id="siswaTableBody" class="divide-y divide-gray-200">
+                            <!-- Data siswa akan dimuat di sini -->
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <!-- Absensi Tab -->
+        <div id="absensiTab" class="tab-content hidden">
+            <div class="bg-white rounded-2xl shadow-xl p-6">
+                <div class="mb-6">
+                    <h3 class="text-xl md:text-2xl font-bold text-gray-800 flex items-center mb-4">
+                        <i class="fas fa-calendar-check mr-2 md:mr-3 text-green-600"></i>Input Absensi
+                    </h3>
+                    <!-- Mobile-friendly controls -->
+                    <div class="space-y-3 md:space-y-0 md:flex md:items-center md:space-x-4">
+                        <div class="flex-1 md:flex-none">
+                            <label class="block text-sm font-medium text-gray-700 mb-1 md:hidden">Tanggal</label>
+                            <input type="date" id="tanggalAbsensi" class="w-full md:w-auto px-3 md:px-4 py-2 border-2 border-gray-300 rounded-xl focus:ring-4 focus:ring-blue-200 focus:border-blue-500 transition-all duration-300 text-sm md:text-base">
+                        </div>
+                        <div class="flex-1 md:flex-none">
+                            <label class="block text-sm font-medium text-gray-700 mb-1 md:hidden">Kelas</label>
+                            <select id="kelasAbsensi" class="w-full md:w-auto px-3 md:px-4 py-2 border-2 border-gray-300 rounded-xl focus:ring-4 focus:ring-blue-200 focus:border-blue-500 transition-all duration-300 text-sm md:text-base">
+                                <option value="">Pilih Kelas</option>
+                                <option value="8A">8A</option>
+                                <option value="8B">8B</option>
+                                <option value="8C">8C</option>
+                                <option value="9A">9A</option>
+                                <option value="9B">9B</option>
+                            </select>
+                        </div>
+                        <div class="flex-1 md:flex-none">
+                            <button onclick="loadAbsensiKelas()" class="w-full md:w-auto bg-gradient-to-r from-blue-600 to-blue-700 hover:from-blue-700 hover:to-blue-800 text-white px-4 md:px-6 py-2 rounded-xl font-medium transition-all duration-300 transform hover:scale-105 text-sm md:text-base min-h-[44px]">
+                                <i class="fas fa-search mr-2"></i>Muat Data
+                            </button>
+                        </div>
+                    </div>
+                </div>
+                
+                <div id="absensiList" class="space-y-4">
+                    <!-- Daftar siswa untuk absensi akan dimuat di sini -->
+                </div>
+                
+                <div class="mt-8 text-center">
+                    <button onclick="simpanAbsensi()" class="bg-gradient-to-r from-green-600 to-green-700 hover:from-green-700 hover:to-green-800 text-white px-8 py-4 rounded-xl font-bold text-lg transition-all duration-300 transform hover:scale-105 shadow-lg">
+                        <i class="fas fa-save mr-2"></i>Simpan Absensi
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Nilai Tab -->
+        <div id="nilaiTab" class="tab-content hidden">
+            <div class="bg-white rounded-2xl shadow-xl p-6">
+                <div class="flex justify-between items-center mb-6">
+                    <h3 class="text-2xl font-bold text-gray-800 flex items-center">
+                        <i class="fas fa-chart-line mr-3 text-purple-600"></i>Data Nilai
+                    </h3>
+                    <button onclick="showAddNilaiModal()" class="bg-gradient-to-r from-purple-600 to-purple-700 hover:from-purple-700 hover:to-purple-800 text-white px-6 py-3 rounded-xl font-medium transition-all duration-300 transform hover:scale-105 shadow-lg">
+                        <i class="fas fa-plus mr-2"></i>Tambah Nilai
+                    </button>
+                </div>
+                
+                <div class="overflow-x-auto">
+                    <table class="w-full table-auto">
+                        <thead class="bg-gradient-to-r from-gray-50 to-gray-100">
+                            <tr>
+                                <th class="px-6 py-4 text-left text-sm font-semibold text-gray-700">Siswa</th>
+                                <th class="px-6 py-4 text-left text-sm font-semibold text-gray-700">Kelas</th>
+                                <th class="px-6 py-4 text-left text-sm font-semibold text-gray-700">Jenis</th>
+                                <th class="px-6 py-4 text-left text-sm font-semibold text-gray-700">Materi</th>
+                                <th class="px-6 py-4 text-left text-sm font-semibold text-gray-700">Nilai</th>
+                                <th class="px-6 py-4 text-left text-sm font-semibold text-gray-700">Tanggal</th>
+                                <th class="px-6 py-4 text-left text-sm font-semibold text-gray-700">Aksi</th>
+                            </tr>
+                        </thead>
+                        <tbody id="nilaiTableBody" class="divide-y divide-gray-200">
+                            <!-- Data nilai akan dimuat di sini -->
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <!-- Analisa Tab -->
+        <div id="analisaTab" class="tab-content hidden">
+            <div class="space-y-8">
+                <!-- Overall Stats -->
+                <div class="bg-white rounded-2xl shadow-xl p-6">
+                    <h3 class="text-2xl font-bold text-gray-800 mb-6 flex items-center">
+                        <i class="fas fa-chart-bar mr-3 text-indigo-600"></i>Analisa Data Akademik
+                    </h3>
+                    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+                        <div class="text-center p-6 bg-gradient-to-r from-blue-50 to-blue-100 rounded-xl border border-blue-200">
+                            <div class="text-4xl font-bold text-blue-600 mb-2" id="statTotalSiswa">0</div>
+                            <p class="text-sm font-medium text-gray-700">Total Siswa</p>
+                            <div class="mt-2 text-xs text-blue-500">
+                                <i class="fas fa-users mr-1"></i>Siswa aktif
+                            </div>
+                        </div>
+                        <div class="text-center p-6 bg-gradient-to-r from-green-50 to-green-100 rounded-xl border border-green-200">
+                            <div class="text-4xl font-bold text-green-600 mb-2" id="statRataKehadiran">0%</div>
+                            <p class="text-sm font-medium text-gray-700">Rata² Kehadiran</p>
+                            <div class="mt-2 text-xs text-green-500">
+                                <i class="fas fa-calendar-check mr-1"></i>Bulan ini
+                            </div>
+                        </div>
+                        <div class="text-center p-6 bg-gradient-to-r from-purple-50 to-purple-100 rounded-xl border border-purple-200">
+                            <div class="text-4xl font-bold text-purple-600 mb-2" id="statRataNilai">0</div>
+                            <p class="text-sm font-medium text-gray-700">Rata² Nilai</p>
+                            <div class="mt-2 text-xs text-purple-500">
+                                <i class="fas fa-chart-line mr-1"></i>Semua mata pelajaran
+                            </div>
+                        </div>
+                        <div class="text-center p-6 bg-gradient-to-r from-orange-50 to-orange-100 rounded-xl border border-orange-200">
+                            <div class="text-4xl font-bold text-orange-600 mb-2" id="statKelasTerbaik">-</div>
+                            <p class="text-sm font-medium text-gray-700">Kelas Terbaik</p>
+                            <div class="mt-2 text-xs text-orange-500">
+                                <i class="fas fa-trophy mr-1"></i>Berdasarkan nilai
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Per Class Analysis -->
+                <div class="bg-white rounded-2xl shadow-xl p-4 md:p-6">
+                    <div class="mb-6">
+                        <h3 class="text-xl md:text-2xl font-bold text-gray-800 flex items-center mb-4">
+                            <i class="fas fa-school mr-2 md:mr-3 text-purple-600"></i>Analisa Per Kelas
+                        </h3>
+                        <!-- Mobile-friendly controls -->
+                        <div class="space-y-3 md:space-y-0 md:flex md:items-center md:space-x-4">
+                            <div class="flex-1 md:flex-none">
+                                <label class="block text-sm font-medium text-gray-700 mb-1 md:hidden">Filter Kelas</label>
+                                <select id="filterKelasAnalisa" class="w-full md:w-auto px-3 md:px-4 py-2 border-2 border-gray-300 rounded-xl focus:ring-4 focus:ring-purple-200 focus:border-purple-500 transition-all duration-300 text-sm md:text-base" onchange="updateKelasAnalysis()">
+                                    <option value="">Semua Kelas</option>
+                                    <option value="8A">8A</option>
+                                    <option value="8B">8B</option>
+                                    <option value="8C">8C</option>
+                                    <option value="9A">9A</option>
+                                    <option value="9B">9B</option>
+                                </select>
+                            </div>
+                            <div class="flex-1 md:flex-none">
+                                <button onclick="updateKelasAnalysis()" class="w-full md:w-auto bg-gradient-to-r from-purple-500 to-purple-600 hover:from-purple-600 hover:to-purple-700 text-white px-4 py-2 rounded-xl font-medium transition-all duration-300 transform hover:scale-105 text-sm md:text-base min-h-[44px]">
+                                    <i class="fas fa-sync-alt mr-2"></i>Refresh
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                    <div id="kelasAnalysisContainer" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 md:gap-6">
+                        <!-- Per class analysis will be loaded here -->
+                    </div>
+                </div>
+
+                <!-- Teacher Action Recommendations -->
+                <div class="bg-gradient-to-r from-amber-50 to-orange-100 rounded-2xl shadow-xl p-8 border-l-8 border-orange-400">
+                    <h3 class="text-2xl font-bold text-gray-800 mb-6 flex items-center">
+                        <i class="fas fa-lightbulb mr-3 text-orange-500"></i>Rekomendasi Tindakan untuk Guru
+                    </h3>
+                    
+                    <div id="teacherRecommendations" class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                        <!-- Recommendations will be loaded here -->
+                    </div>
+                    
+                    <!-- Quick Action Buttons -->
+                    <div class="mt-8 bg-white rounded-xl p-6 shadow-md">
+                        <h4 class="text-lg font-bold text-gray-800 mb-4 flex items-center">
+                            <i class="fas fa-rocket mr-2 text-blue-500"></i>Aksi Cepat
+                        </h4>
+                        <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                            <button onclick="showTab('absensi')" class="bg-gradient-to-r from-green-500 to-green-600 hover:from-green-600 hover:to-green-700 text-white p-4 rounded-xl transition-all duration-300 transform hover:scale-105 text-center">
+                                <i class="fas fa-phone text-2xl mb-2"></i>
+                                <p class="font-medium">Hubungi Siswa Tidak Hadir</p>
+                            </button>
+                            <button onclick="showTab('nilai')" class="bg-gradient-to-r from-purple-500 to-purple-600 hover:from-purple-600 hover:to-purple-700 text-white p-4 rounded-xl transition-all duration-300 transform hover:scale-105 text-center">
+                                <i class="fas fa-chalkboard-teacher text-2xl mb-2"></i>
+                                <p class="font-medium">Buat Program Remedial</p>
+                            </button>
+                            <button onclick="showTab('laporan')" class="bg-gradient-to-r from-blue-500 to-blue-600 hover:from-blue-600 hover:to-blue-700 text-white p-4 rounded-xl transition-all duration-300 transform hover:scale-105 text-center">
+                                <i class="fas fa-users text-2xl mb-2"></i>
+                                <p class="font-medium">Rapat Orang Tua</p>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Laporan Tab -->
+        <div id="laporanTab" class="tab-content hidden">
+            <div class="bg-white rounded-2xl shadow-xl p-4 md:p-6">
+                <h3 class="text-xl md:text-2xl font-bold text-gray-800 mb-6 flex items-center">
+                    <i class="fas fa-file-alt mr-2 md:mr-3 text-green-600"></i>Generate Laporan
+                </h3>
+                <div class="space-y-6 lg:space-y-0 lg:grid lg:grid-cols-2 lg:gap-8">
+                    <div class="bg-gradient-to-r from-green-50 to-green-100 rounded-xl p-4 md:p-6 border border-green-200">
+                        <h4 class="font-bold text-gray-800 mb-4 flex items-center text-sm md:text-base">
+                            <i class="fas fa-calendar-alt mr-2 text-green-600"></i>Laporan Absensi
+                        </h4>
+                        <div class="space-y-4">
+                            <div class="space-y-3 md:space-y-0 md:grid md:grid-cols-2 md:gap-4">
+                                <div>
+                                    <label class="block text-sm font-medium text-gray-700 mb-2">Tanggal Mulai</label>
+                                    <input type="date" id="tanggalMulai" class="w-full px-3 md:px-4 py-2 border-2 border-gray-300 rounded-xl focus:ring-4 focus:ring-green-200 focus:border-green-500 transition-all duration-300 text-sm md:text-base">
+                                </div>
+                                <div>
+                                    <label class="block text-sm font-medium text-gray-700 mb-2">Tanggal Selesai</label>
+                                    <input type="date" id="tanggalSelesai" class="w-full px-3 md:px-4 py-2 border-2 border-gray-300 rounded-xl focus:ring-4 focus:ring-green-200 focus:border-green-500 transition-all duration-300 text-sm md:text-base">
+                                </div>
+                            </div>
+                            <div>
+                                <label class="block text-sm font-medium text-gray-700 mb-2">Kelas</label>
+                                <select id="kelasLaporan" class="w-full px-3 md:px-4 py-2 border-2 border-gray-300 rounded-xl focus:ring-4 focus:ring-green-200 focus:border-green-500 transition-all duration-300 text-sm md:text-base">
+                                    <option value="">Semua Kelas</option>
+                                    <option value="8A">8A</option>
+                                    <option value="8B">8B</option>
+                                    <option value="8C">8C</option>
+                                    <option value="9A">9A</option>
+                                    <option value="9B">9B</option>
+                                </select>
+                            </div>
+                            <div class="grid grid-cols-2 gap-3">
+                                <button onclick="generateLaporanAbsensi('pdf')" class="bg-gradient-to-r from-red-500 to-red-600 hover:from-red-600 hover:to-red-700 text-white py-3 rounded-xl font-medium transition-all duration-300 transform hover:scale-105 text-sm md:text-base min-h-[44px]">
+                                    <i class="fas fa-file-pdf mr-1 md:mr-2"></i>PDF
+                                </button>
+                                <button onclick="generateLaporanAbsensi('excel')" class="bg-gradient-to-r from-green-600 to-green-700 hover:from-green-700 hover:to-green-800 text-white py-3 rounded-xl font-medium transition-all duration-300 transform hover:scale-105 text-sm md:text-base min-h-[44px]">
+                                    <i class="fas fa-file-excel mr-1 md:mr-2"></i>Excel
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="bg-gradient-to-r from-blue-50 to-blue-100 rounded-xl p-4 md:p-6 border border-blue-200">
+                        <h4 class="font-bold text-gray-800 mb-4 flex items-center text-sm md:text-base">
+                            <i class="fas fa-chart-bar mr-2 text-blue-600"></i>Laporan Nilai
+                        </h4>
+                        <div class="space-y-4">
+                            <div>
+                                <label class="block text-sm font-medium text-gray-700 mb-2">Kelas</label>
+                                <select id="kelasLaporanNilai" class="w-full px-3 md:px-4 py-2 border-2 border-gray-300 rounded-xl focus:ring-4 focus:ring-blue-200 focus:border-blue-500 transition-all duration-300 text-sm md:text-base">
+                                    <option value="">Semua Kelas</option>
+                                    <option value="8A">8A</option>
+                                    <option value="8B">8B</option>
+                                    <option value="8C">8C</option>
+                                    <option value="9A">9A</option>
+                                    <option value="9B">9B</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label class="block text-sm font-medium text-gray-700 mb-2">Jenis Nilai</label>
+                                <select id="jenisLaporanNilai" class="w-full px-3 md:px-4 py-2 border-2 border-gray-300 rounded-xl focus:ring-4 focus:ring-blue-200 focus:border-blue-500 transition-all duration-300 text-sm md:text-base">
+                                    <option value="">Semua Jenis</option>
+                                    <option value="Tugas">Tugas</option>
+                                    <option value="UTS">UTS</option>
+                                    <option value="UAS">UAS</option>
+                                    <option value="Praktek">Praktek</option>
+                                </select>
+                            </div>
+                            <div class="grid grid-cols-2 gap-3">
+                                <button onclick="generateLaporanNilai('pdf')" class="bg-gradient-to-r from-red-500 to-red-600 hover:from-red-600 hover:to-red-700 text-white py-3 rounded-xl font-medium transition-all duration-300 transform hover:scale-105 text-sm md:text-base min-h-[44px]">
+                                    <i class="fas fa-file-pdf mr-1 md:mr-2"></i>PDF
+                                </button>
+                                <button onclick="generateLaporanNilai('excel')" class="bg-gradient-to-r from-blue-600 to-blue-700 hover:from-blue-700 hover:to-blue-800 text-white py-3 rounded-xl font-medium transition-all duration-300 transform hover:scale-105 text-sm md:text-base min-h-[44px]">
+                                    <i class="fas fa-file-excel mr-1 md:mr-2"></i>Excel
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Materi Tab -->
+        <div id="materiTab" class="tab-content hidden">
+            <div class="bg-white rounded-2xl shadow-xl p-6">
+                <div class="flex justify-between items-center mb-6">
+                    <h3 class="text-2xl font-bold text-gray-800 flex items-center">
+                        <i class="fas fa-book mr-3 text-purple-600"></i>Manajemen Materi
+                    </h3>
+                    <button onclick="showUploadMateriModal()" class="bg-gradient-to-r from-purple-600 to-purple-700 hover:from-purple-700 hover:to-purple-800 text-white px-6 py-3 rounded-xl font-medium transition-all duration-300 transform hover:scale-105 shadow-lg">
+                        <i class="fas fa-plus mr-2"></i>Upload Materi
+                    </button>
+                </div>
+                
+                <!-- Filter Controls -->
+                <div class="mb-6 bg-gray-50 rounded-xl p-4">
+                    <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700 mb-2">Mata Pelajaran</label>
+                            <select id="filterMataPelajaran" onchange="filterMateri()" class="w-full px-4 py-2 border-2 border-gray-300 rounded-xl focus:ring-4 focus:ring-purple-200 focus:border-purple-500 transition-all duration-300">
+                                <option value="">Semua Mata Pelajaran</option>
+                                <option value="Matematika">Matematika</option>
+                                <option value="Bahasa Indonesia">Bahasa Indonesia</option>
+                                <option value="Bahasa Inggris">Bahasa Inggris</option>
+                                <option value="IPA">IPA</option>
+                                <option value="IPS">IPS</option>
+                                <option value="Agama">Agama</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700 mb-2">Kelas</label>
+                            <select id="filterKelasMateri" onchange="filterMateri()" class="w-full px-4 py-2 border-2 border-gray-300 rounded-xl focus:ring-4 focus:ring-purple-200 focus:border-purple-500 transition-all duration-300">
+                                <option value="">Semua Kelas</option>
+                                <option value="8A">8A</option>
+                                <option value="8B">8B</option>
+                                <option value="8C">8C</option>
+                                <option value="9A">9A</option>
+                                <option value="9B">9B</option>
+                                <option value="Semua">Semua Kelas</option>
+                            </select>
+                        </div>
+                        <div class="flex items-end">
+                            <button onclick="loadMateriData()" class="w-full bg-gradient-to-r from-blue-500 to-blue-600 hover:from-blue-600 hover:to-blue-700 text-white px-4 py-2 rounded-xl font-medium transition-all duration-300 transform hover:scale-105">
+                                <i class="fas fa-sync-alt mr-2"></i>Refresh
+                            </button>
+                        </div>
+                    </div>
+                </div>
+                
+                <!-- Materials Grid -->
+                <div id="materiList" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                    <!-- Materials will be loaded here -->
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Student Dashboard -->
+    <div id="studentDashboard" class="hidden min-h-screen bg-gradient-to-br from-indigo-50 via-purple-50 to-pink-50">
+        <div class="container mx-auto px-4 py-8">
+            <!-- Inspirational Welcome Header -->
+            <div class="bg-gradient-to-r from-purple-600 via-blue-600 to-indigo-600 rounded-3xl shadow-2xl p-8 mb-8 relative overflow-hidden">
+                <!-- Animated Background Elements -->
+                <div class="absolute top-0 right-0 w-32 h-32 bg-white opacity-10 rounded-full -translate-y-16 translate-x-16 floating-animation"></div>
+                <div class="absolute bottom-0 left-0 w-24 h-24 bg-yellow-300 opacity-20 rounded-full translate-y-12 -translate-x-12 floating-animation" style="animation-delay: 1s;"></div>
+                <div class="absolute top-1/2 left-1/4 w-16 h-16 bg-pink-300 opacity-15 rounded-full floating-animation" style="animation-delay: 2s;"></div>
+                <div class="absolute bottom-1/4 right-1/3 w-20 h-20 bg-green-300 opacity-10 rounded-full floating-animation" style="animation-delay: 0.5s;"></div>
+                
+                <div class="relative z-10 flex flex-col lg:flex-row items-center space-y-6 lg:space-y-0 lg:space-x-8">
+                    <div class="relative">
+                        <div class="w-32 h-32 bg-gradient-to-r from-yellow-400 to-orange-500 rounded-full flex items-center justify-center shadow-xl">
+                            <i class="fas fa-user-graduate text-5xl text-white"></i>
+                        </div>
+                        <div class="absolute -top-3 -right-3 w-12 h-12 bg-green-400 rounded-full flex items-center justify-center animate-bounce">
+                            <span class="text-white text-lg">🌟</span>
+                        </div>
+                        <div class="absolute -bottom-2 -left-2 w-8 h-8 bg-pink-400 rounded-full flex items-center justify-center animate-pulse">
+                            <span class="text-white text-xs">💫</span>
+                        </div>
+                    </div>
+                    <div class="text-white text-center lg:text-left flex-1">
+                        <h2 class="text-5xl font-bold mb-4 gradient-text-white" id="studentName">Nama Siswa</h2>
+                        <div class="flex flex-wrap justify-center lg:justify-start items-center gap-4 text-lg mb-4">
+                            <span class="bg-white bg-opacity-20 px-6 py-3 rounded-full backdrop-blur-sm" id="studentClass">Kelas</span>
+                            <span class="bg-white bg-opacity-20 px-6 py-3 rounded-full backdrop-blur-sm" id="studentNIS">NIS: </span>
+                        </div>
+                        <div class="space-y-3">
+                            <p class="text-blue-100 text-xl font-medium">
+                                🚀 Selamat datang di portal belajar digital masa depan!
+                            </p>
+                            <p class="text-blue-200 text-lg">
+                                ✨ Setiap hari adalah kesempatan baru untuk belajar dan berkembang
+                            </p>
+                            <div class="flex justify-center lg:justify-start space-x-3 mt-4">
+                                <span class="text-3xl animate-bounce">📚</span>
+                                <span class="text-3xl animate-bounce" style="animation-delay: 0.2s;">💡</span>
+                                <span class="text-3xl animate-bounce" style="animation-delay: 0.4s;">🎯</span>
+                                <span class="text-3xl animate-bounce" style="animation-delay: 0.6s;">🏆</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Motivational Quote Section -->
+            <div class="bg-white rounded-3xl shadow-xl p-6 mb-8 border-l-8 border-gradient-to-b from-purple-500 to-pink-500">
+                <div class="flex items-center space-x-4">
+                    <div class="w-16 h-16 bg-gradient-to-r from-purple-500 to-pink-500 rounded-full flex items-center justify-center">
+                        <i class="fas fa-quote-left text-2xl text-white"></i>
+                    </div>
+                    <div class="flex-1">
+                        <p class="text-xl font-semibold text-gray-800 mb-2" id="dailyQuote">
+                            "Pendidikan adalah senjata paling ampuh yang bisa kamu gunakan untuk mengubah dunia."
+                        </p>
+                        <p class="text-sm text-gray-600">- Nelson Mandela</p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Student Stats with Enhanced Design -->
+            <div class="grid grid-cols-1 xl:grid-cols-3 gap-6 md:gap-8">
+                <!-- Absensi Siswa -->
+                <div class="xl:col-span-2 bg-white rounded-2xl md:rounded-3xl shadow-xl p-6 md:p-8 relative overflow-hidden">
+                    <div class="absolute top-0 right-0 w-16 h-16 md:w-24 md:h-24 bg-green-100 rounded-full -translate-y-8 translate-x-8 md:-translate-y-12 md:translate-x-12 opacity-50"></div>
+                    <h3 class="text-2xl md:text-3xl font-bold text-gray-800 mb-6 md:mb-8 flex items-center">
+                        <i class="fas fa-calendar-check mr-3 md:mr-4 text-green-500"></i>
+                        <span class="flex-1">Rekap Kehadiran</span>
+                        <span class="text-sm md:text-lg bg-green-100 text-green-800 px-3 md:px-4 py-1 md:py-2 rounded-full">📊</span>
+                    </h3>
+                    
+                    <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 md:gap-4 mb-6 md:mb-8">
+                        <div class="bg-gradient-to-br from-green-400 to-green-600 rounded-2xl md:rounded-3xl p-4 md:p-6 text-white text-center card-hover">
+                            <div class="text-2xl md:text-4xl mb-2 md:mb-3">✅</div>
+                            <p class="text-2xl md:text-4xl font-bold mb-1 md:mb-2" id="studentHadir">0</p>
+                            <p class="text-xs md:text-sm opacity-90 font-medium">Hari Hadir</p>
+                            <div class="mt-1 md:mt-2 text-xs bg-white bg-opacity-20 rounded-full px-2 md:px-3 py-1">Excellent!</div>
+                        </div>
+                        <div class="bg-gradient-to-br from-yellow-400 to-orange-500 rounded-2xl md:rounded-3xl p-4 md:p-6 text-white text-center card-hover">
+                            <div class="text-2xl md:text-4xl mb-2 md:mb-3">🤒</div>
+                            <p class="text-2xl md:text-4xl font-bold mb-1 md:mb-2" id="studentSakit">0</p>
+                            <p class="text-xs md:text-sm opacity-90 font-medium">Sakit</p>
+                            <div class="mt-1 md:mt-2 text-xs bg-white bg-opacity-20 rounded-full px-2 md:px-3 py-1">Get Well!</div>
+                        </div>
+                        <div class="bg-gradient-to-br from-blue-400 to-blue-600 rounded-2xl md:rounded-3xl p-4 md:p-6 text-white text-center card-hover">
+                            <div class="text-2xl md:text-4xl mb-2 md:mb-3">📝</div>
+                            <p class="text-2xl md:text-4xl font-bold mb-1 md:mb-2" id="studentIzin">0</p>
+                            <p class="text-xs md:text-sm opacity-90 font-medium">Izin</p>
+                            <div class="mt-1 md:mt-2 text-xs bg-white bg-opacity-20 rounded-full px-2 md:px-3 py-1">Approved</div>
+                        </div>
+                        <div class="bg-gradient-to-br from-red-400 to-red-600 rounded-2xl md:rounded-3xl p-4 md:p-6 text-white text-center card-hover">
+                            <div class="text-2xl md:text-4xl mb-2 md:mb-3">❌</div>
+                            <p class="text-2xl md:text-4xl font-bold mb-1 md:mb-2" id="studentAlfa">0</p>
+                            <p class="text-xs md:text-sm opacity-90 font-medium">Alfa</p>
+                            <div class="mt-1 md:mt-2 text-xs bg-white bg-opacity-20 rounded-full px-2 md:px-3 py-1">Improve!</div>
+                        </div>
+                    </div>
+                    
+                    <!-- Enhanced Attendance Percentage -->
+                    <div class="bg-gradient-to-r from-purple-100 via-pink-100 to-blue-100 rounded-3xl p-8 relative overflow-hidden">
+                        <div class="absolute top-0 right-0 w-20 h-20 bg-purple-200 rounded-full -translate-y-10 translate-x-10 opacity-30"></div>
+                        <div class="relative z-10">
+                            <div class="flex items-center justify-between mb-6">
+                                <div>
+                                    <h4 class="text-2xl font-bold text-gray-800">Tingkat Kehadiran</h4>
+                                    <p class="text-gray-600">Target: 95% 🎯</p>
+                                </div>
+                                <div class="text-6xl">📈</div>
+                            </div>
+                            <div class="flex items-center space-x-6">
+                                <div class="flex-1">
+                                    <div class="bg-gray-200 rounded-full h-6 overflow-hidden shadow-inner">
+                                        <div id="attendanceProgress" class="bg-gradient-to-r from-green-400 via-blue-500 to-purple-500 h-full rounded-full transition-all duration-2000 relative" style="width: 0%">
+                                            <div class="absolute inset-0 bg-white opacity-20 animate-pulse"></div>
+                                        </div>
+                                    </div>
+                                    <div class="flex justify-between text-xs text-gray-500 mt-2">
+                                        <span>0%</span>
+                                        <span>50%</span>
+                                        <span>100%</span>
+                                    </div>
+                                </div>
+                                <div class="text-center">
+                                    <div class="text-4xl font-bold text-purple-600" id="studentPersentase">0%</div>
+                                    <div class="text-sm text-gray-600">Kehadiran</div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Enhanced Nilai Siswa -->
+                <div class="bg-white rounded-3xl shadow-xl p-8 relative overflow-hidden">
+                    <div class="absolute top-0 left-0 w-32 h-32 bg-blue-100 rounded-full -translate-y-16 -translate-x-16 opacity-30"></div>
+                    <h3 class="text-3xl font-bold text-gray-800 mb-8 flex items-center relative z-10">
+                        <i class="fas fa-trophy mr-4 text-yellow-500"></i>
+                        <div>
+                            <div>Prestasi</div>
+                            <div class="text-sm font-normal text-gray-600">Akademik</div>
+                        </div>
+                    </h3>
+                    
+                    <div id="studentNilaiList" class="space-y-4 max-h-96 overflow-y-auto relative z-10">
+                        <!-- Nilai siswa akan dimuat di sini -->
+                    </div>
+                </div>
+            </div>
+
+            <!-- Student Recommendations Section -->
+            <div class="mt-8 bg-gradient-to-r from-teal-50 to-cyan-100 rounded-3xl shadow-xl p-8 border-l-8 border-teal-400">
+                <h3 class="text-3xl font-bold text-gray-800 mb-6 flex items-center">
+                    <i class="fas fa-lightbulb mr-4 text-teal-500"></i>Saran Khusus Untukmu
+                </h3>
+                
+                <div id="studentRecommendations" class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                    <!-- Student recommendations will be loaded here -->
+                </div>
+            </div>
+
+            <!-- Student Materials Section -->
+            <div class="mt-8 bg-white rounded-3xl shadow-xl p-8 relative overflow-hidden">
+                <div class="absolute top-0 right-0 w-32 h-32 bg-purple-100 rounded-full -translate-y-16 translate-x-16 opacity-30"></div>
+                <h3 class="text-3xl font-bold text-gray-800 mb-8 flex items-center relative z-10">
+                    <i class="fas fa-book mr-4 text-purple-500"></i>
+                    <div>
+                        <div>Materi Pembelajaran</div>
+                        <div class="text-sm font-normal text-gray-600">Akses materi dari guru</div>
+                    </div>
+                </h3>
+                
+                <!-- Search and Filter for Students -->
+                <div class="mb-6 bg-gray-50 rounded-xl p-4 relative z-10">
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700 mb-2">Cari Materi</label>
+                            <input type="text" id="searchMateri" onkeyup="searchStudentMateri()" placeholder="Cari judul atau deskripsi materi..." class="w-full px-4 py-2 border-2 border-gray-300 rounded-xl focus:ring-4 focus:ring-purple-200 focus:border-purple-500 transition-all duration-300">
+                        </div>
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700 mb-2">Mata Pelajaran</label>
+                            <select id="filterMataPelajaranSiswa" onchange="filterStudentMateri()" class="w-full px-4 py-2 border-2 border-gray-300 rounded-xl focus:ring-4 focus:ring-purple-200 focus:border-purple-500 transition-all duration-300">
+                                <option value="">Semua Mata Pelajaran</option>
+                                <option value="Matematika">Matematika</option>
+                                <option value="Bahasa Indonesia">Bahasa Indonesia</option>
+                                <option value="Bahasa Inggris">Bahasa Inggris</option>
+                                <option value="IPA">IPA</option>
+                                <option value="IPS">IPS</option>
+                                <option value="Agama">Agama</option>
+                            </select>
+                        </div>
+                    </div>
+                </div>
+                
+                <!-- Student Materials Grid -->
+                <div id="studentMateriList" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 relative z-10">
+                    <!-- Student materials will be loaded here -->
+                </div>
+            </div>
+
+            <!-- Achievement & Goals Section -->
+            <div class="mt-8 grid grid-cols-1 lg:grid-cols-2 gap-8">
+                <!-- Achievements -->
+                <div class="bg-gradient-to-r from-yellow-400 to-orange-500 rounded-3xl shadow-xl p-8 text-white relative overflow-hidden">
+                    <div class="absolute top-0 right-0 w-24 h-24 bg-white opacity-10 rounded-full -translate-y-12 translate-x-12"></div>
+                    <h3 class="text-3xl font-bold mb-6 flex items-center">
+                        <i class="fas fa-medal mr-4"></i>Pencapaian
+                    </h3>
+                    <div id="studentAchievements" class="space-y-4">
+                        <!-- Achievements will be loaded dynamically -->
+                    </div>
+                </div>
+
+                <!-- Learning Goals -->
+                <div class="bg-gradient-to-r from-purple-500 to-pink-500 rounded-3xl shadow-xl p-8 text-white relative overflow-hidden">
+                    <div class="absolute bottom-0 left-0 w-20 h-20 bg-white opacity-10 rounded-full translate-y-10 -translate-x-10"></div>
+                    <h3 class="text-3xl font-bold mb-6 flex items-center">
+                        <i class="fas fa-target mr-4"></i>Target Belajar
+                    </h3>
+                    <div id="studentGoals" class="space-y-4">
+                        <!-- Goals will be loaded dynamically -->
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modals -->
+    <!-- Add Siswa Modal -->
+    <div id="addSiswaModal" class="hidden fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
+        <div class="modal-content bg-white rounded-2xl p-6 md:p-8 w-full max-w-md shadow-2xl">
+            <h3 class="text-xl md:text-2xl font-bold text-gray-800 mb-4 md:mb-6 flex items-center">
+                <i class="fas fa-user-plus mr-2 md:mr-3 text-blue-600"></i>
+                <span class="truncate">Tambah Siswa Baru</span>
+            </h3>
+            <form id="addSiswaForm" class="space-y-4 md:space-y-6">
+                <div>
+                    <label class="block text-sm font-semibold text-gray-700 mb-2">NIS</label>
+                    <input type="text" id="newSiswaNIS" required class="w-full px-4 py-3 border-2 border-gray-300 rounded-xl focus:ring-4 focus:ring-blue-200 focus:border-blue-500 transition-all duration-300 text-base">
+                </div>
+                <div>
+                    <label class="block text-sm font-semibold text-gray-700 mb-2">Nama Lengkap</label>
+                    <input type="text" id="newSiswaNama" required class="w-full px-4 py-3 border-2 border-gray-300 rounded-xl focus:ring-4 focus:ring-blue-200 focus:border-blue-500 transition-all duration-300 text-base">
+                </div>
+                <div>
+                    <label class="block text-sm font-semibold text-gray-700 mb-2">Kelas</label>
+                    <select id="newSiswaKelas" required class="w-full px-4 py-3 border-2 border-gray-300 rounded-xl focus:ring-4 focus:ring-blue-200 focus:border-blue-500 transition-all duration-300 text-base">
+                        <option value="">Pilih Kelas</option>
+                        <option value="8A">8A</option>
+                        <option value="8B">8B</option>
+                        <option value="8C">8C</option>
+                        <option value="9A">9A</option>
+                        <option value="9B">9B</option>
+                    </select>
+                </div>
+                <div class="flex flex-col sm:flex-row space-y-3 sm:space-y-0 sm:space-x-4 pt-2">
+                    <button type="button" onclick="closeModal('addSiswaModal')" class="flex-1 bg-gray-500 hover:bg-gray-600 text-white py-3 rounded-xl font-medium transition-all duration-300 min-h-[44px]">
+                        Batal
+                    </button>
+                    <button type="submit" class="flex-1 bg-gradient-to-r from-blue-600 to-blue-700 hover:from-blue-700 hover:to-blue-800 text-white py-3 rounded-xl font-medium transition-all duration-300 min-h-[44px]">
+                        Simpan
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Add Nilai Modal -->
+    <div id="addNilaiModal" class="hidden fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
+        <div class="bg-white rounded-2xl p-8 w-full max-w-md mx-4 shadow-2xl">
+            <h3 class="text-2xl font-bold text-gray-800 mb-6 flex items-center">
+                <i class="fas fa-chart-line mr-3 text-purple-600"></i>Tambah Nilai
+            </h3>
+            <form id="addNilaiForm" class="space-y-6">
+                <div>
+                    <label class="block text-sm font-semibold text-gray-700 mb-2">Siswa</label>
+                    <select id="newNilaiSiswa" required class="w-full px-4 py-3 border-2 border-gray-300 rounded-xl focus:ring-4 focus:ring-purple-200 focus:border-purple-500 transition-all duration-300">
+                        <option value="">Pilih Siswa</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="block text-sm font-semibold text-gray-700 mb-2">Jenis Nilai</label>
+                    <select id="newNilaiJenis" required class="w-full px-4 py-3 border-2 border-gray-300 rounded-xl focus:ring-4 focus:ring-purple-200 focus:border-purple-500 transition-all duration-300">
+                        <option value="">Pilih Jenis</option>
+                        <option value="Tugas">Tugas</option>
+                        <option value="UTS">UTS</option>
+                        <option value="UAS">UAS</option>
+                        <option value="Praktek">Praktek</option>
+                    </select>
+                </div>
+                <div id="materiField" class="hidden">
+                    <label class="block text-sm font-semibold text-gray-700 mb-2">Nama Materi</label>
+                    <input type="text" id="newNilaiMateri" class="w-full px-4 py-3 border-2 border-gray-300 rounded-xl focus:ring-4 focus:ring-purple-200 focus:border-purple-500 transition-all duration-300">
+                </div>
+                <div>
+                    <label class="block text-sm font-semibold text-gray-700 mb-2">Nilai (0-100)</label>
+                    <input type="number" id="newNilaiScore" min="0" max="100" required class="w-full px-4 py-3 border-2 border-gray-300 rounded-xl focus:ring-4 focus:ring-purple-200 focus:border-purple-500 transition-all duration-300">
+                </div>
+                <div>
+                    <label class="block text-sm font-semibold text-gray-700 mb-2">Tanggal</label>
+                    <input type="date" id="newNilaiTanggal" required class="w-full px-4 py-3 border-2 border-gray-300 rounded-xl focus:ring-4 focus:ring-purple-200 focus:border-purple-500 transition-all duration-300">
+                </div>
+                <div class="flex space-x-4">
+                    <button type="button" onclick="closeModal('addNilaiModal')" class="flex-1 bg-gray-500 hover:bg-gray-600 text-white py-3 rounded-xl font-medium transition-all duration-300">
+                        Batal
+                    </button>
+                    <button type="submit" class="flex-1 bg-gradient-to-r from-purple-600 to-purple-700 hover:from-purple-700 hover:to-purple-800 text-white py-3 rounded-xl font-medium transition-all duration-300">
+                        Simpan
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Upload Materi Modal -->
+    <div id="uploadMateriModal" class="hidden fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
+        <div class="bg-white rounded-2xl p-8 w-full max-w-lg mx-4 shadow-2xl">
+            <h3 class="text-2xl font-bold text-gray-800 mb-6 flex items-center">
+                <i class="fas fa-upload mr-3 text-purple-600"></i>Upload Materi Pembelajaran
+            </h3>
+            <form id="uploadMateriForm" class="space-y-6">
+                <div>
+                    <label class="block text-sm font-semibold text-gray-700 mb-2">Judul Materi</label>
+                    <input type="text" id="newMateriJudul" required class="w-full px-4 py-3 border-2 border-gray-300 rounded-xl focus:ring-4 focus:ring-purple-200 focus:border-purple-500 transition-all duration-300" placeholder="Masukkan judul materi">
+                </div>
+                <div>
+                    <label class="block text-sm font-semibold text-gray-700 mb-2">Deskripsi</label>
+                    <textarea id="newMateriDeskripsi" required rows="3" class="w-full px-4 py-3 border-2 border-gray-300 rounded-xl focus:ring-4 focus:ring-purple-200 focus:border-purple-500 transition-all duration-300" placeholder="Deskripsi singkat tentang materi"></textarea>
+                </div>
+                <div class="grid grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-sm font-semibold text-gray-700 mb-2">Mata Pelajaran</label>
+                        <select id="newMateriMapel" required class="w-full px-4 py-3 border-2 border-gray-300 rounded-xl focus:ring-4 focus:ring-purple-200 focus:border-purple-500 transition-all duration-300">
+                            <option value="">Pilih Mata Pelajaran</option>
+                            <option value="Matematika">Matematika</option>
+                            <option value="Bahasa Indonesia">Bahasa Indonesia</option>
+                            <option value="Bahasa Inggris">Bahasa Inggris</option>
+                            <option value="IPA">IPA</option>
+                            <option value="IPS">IPS</option>
+                            <option value="Agama">Agama</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-sm font-semibold text-gray-700 mb-2">Kelas Target</label>
+                        <select id="newMateriKelas" required class="w-full px-4 py-3 border-2 border-gray-300 rounded-xl focus:ring-4 focus:ring-purple-200 focus:border-purple-500 transition-all duration-300">
+                            <option value="">Pilih Kelas</option>
+                            <option value="8A">8A</option>
+                            <option value="8B">8B</option>
+                            <option value="8C">8C</option>
+                            <option value="9A">9A</option>
+                            <option value="9B">9B</option>
+                            <option value="Semua">Semua Kelas</option>
+                        </select>
+                    </div>
+                </div>
+                <div>
+                    <label class="block text-sm font-semibold text-gray-700 mb-2">File Materi</label>
+                    <input type="file" id="newMateriFile" accept=".pdf,.doc,.docx,.ppt,.pptx,.jpg,.jpeg,.png,.gif" required class="w-full px-4 py-3 border-2 border-gray-300 rounded-xl focus:ring-4 focus:ring-purple-200 focus:border-purple-500 transition-all duration-300">
+                    <p class="text-xs text-gray-500 mt-2">Format yang didukung: PDF, DOC, PPT, Gambar (Maks. 10MB)</p>
+                </div>
+                <div class="flex space-x-4">
+                    <button type="button" onclick="closeModal('uploadMateriModal')" class="flex-1 bg-gray-500 hover:bg-gray-600 text-white py-3 rounded-xl font-medium transition-all duration-300">
+                        Batal
+                    </button>
+                    <button type="submit" class="flex-1 bg-gradient-to-r from-purple-600 to-purple-700 hover:from-purple-700 hover:to-purple-800 text-white py-3 rounded-xl font-medium transition-all duration-300">
+                        <i class="fas fa-upload mr-2"></i>Upload
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <script>
+        // Global Variables
+        let currentUser = null;
+        let siswaData = [];
+        let absensiData = [];
+        let nilaiData = [];
+        let materiData = [];
+
+        // !!! PENTING: GANTI DENGAN URL WEB APP GOOGLE APPS SCRIPT ANDA !!!
+        const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbwCpbhS8d0b9AH1P90nIQyAflZ6_LR6Ll_ZwJYsqfeoheWMpanHQMRUwAuy6B8JwLY7bg/exec'; 
+
+        // Initialize
+        document.addEventListener('DOMContentLoaded', function() {
+            setTodayDate();
+            updateDateTime();
+            setInterval(updateDateTime, 1000);
+            setupEventListeners();
+            updateDailyQuote(); // Load motivational quote on page load
+        });
+
+        // --- API CALLS TO APPS SCRIPT ---
+        async function fetchData(action, params = {}) {
+            showSyncStatus('loading', 'Memuat data...');
+            try {
+                const url = new URL(APPS_SCRIPT_URL);
+                url.searchParams.append('action', action);
+                for (const key in params) {
+                    url.searchParams.append(key, params[key]);
+                }
+
+                const response = await fetch(url);
+                if (!response.ok) {
+                    throw new Error(`HTTP error! status: ${response.status}`);
+                }
+                const data = await response.json();
+                if (data.status === 'success') {
+                    showSyncStatus('success', 'Data berhasil dimuat!');
+                    return data.data;
+                } else {
+                    showSyncStatus('error', data.message || 'Gagal memuat data.');
+                    return null;
+                }
+            } catch (error) {
+                console.error('Fetch error:', error);
+                showSyncStatus('error', 'Terjadi kesalahan jaringan atau server.');
+                return null;
+            }
+        }
+
+        async function postData(action, payload) {
+            showSyncStatus('loading', 'Menyimpan data...');
+            try {
+                const response = await fetch(APPS_SCRIPT_URL, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify({ action, payload }),
+                });
+                if (!response.ok) {
+                    throw new Error(`HTTP error! status: ${response.status}`);
+                }
+                const data = await response.json();
+                if (data.status === 'success') {
+                    showSyncStatus('success', data.message || 'Data berhasil disimpan!');
+                    return data.data;
+                } else {
+                    showSyncStatus('error', data.message || 'Gagal menyimpan data.');
+                    return null;
+                }
+            } catch (error) {
+                console.error('Post error:', error);
+                showSyncStatus('error', 'Terjadi kesalahan jaringan atau server.');
+                return null;
+            }
+        }
+
+        async function uploadFile(action, file, payload) {
+            showSyncStatus('loading', 'Mengupload file...');
+            try {
+                const formData = new FormData();
+                formData.append('action', action);
+                formData.append('file', file);
+                formData.append('payload', JSON.stringify(payload)); // Send other data as JSON string
+
+                const response = await fetch(APPS_SCRIPT_URL, {
+                    method: 'POST',
+                    body: formData,
+                });
+                if (!response.ok) {
+                    throw new Error(`HTTP error! status: ${response.status}`);
+                }
+                const data = await response.json();
+                if (data.status === 'success') {
+                    showSyncStatus('success', data.message || 'File berhasil diupload!');
+                    return data.data;
+                } else {
+                    showSyncStatus('error', data.message || 'Gagal mengupload file.');
+                    return null;
+                }
+            } catch (error) {
+                console.error('Upload file error:', error);
+                showSyncStatus('error', 'Terjadi kesalahan jaringan atau server.');
+                return null;
+            }
+        }
+
+        // --- END API CALLS ---
+
+        function setupEventListeners() {
+            document.getElementById('loginForm').addEventListener('submit', handleLogin);
+            document.getElementById('addSiswaForm').addEventListener('submit', handleAddSiswa);
+            document.getElementById('addNilaiForm').addEventListener('submit', handleAddNilai);
+            document.getElementById('uploadMateriForm').addEventListener('submit', handleUploadMateri);
+            
+            document.getElementById('newNilaiJenis').addEventListener('change', function() {
+                const materiField = document.getElementById('materiField');
+                if (this.value === 'Tugas') {
+                    materiField.classList.remove('hidden');
+                    document.getElementById('newNilaiMateri').required = true;
+                } else {
+                    materiField.classList.add('hidden');
+                    document.getElementById('newNilaiMateri').required = false;
+                }
+            });
+        }
+
+        // Login System
+        async function handleLogin(e) {
+            e.preventDefault();
+            const username = document.getElementById('username').value.trim();
+            const password = document.getElementById('password').value.trim();
+            
+            if (!username || !password) {
+                showSyncStatus('error', 'Username dan password harus diisi!');
+                return;
+            }
+            
+            const user = await postData('login', { username, password });
+            
+            if (user) {
+                currentUser = user;
+                proceedWithLogin(user);
+            } else {
+                // Error message already shown by postData
+            }
+        }
+
+        function proceedWithLogin(user) {
+            document.getElementById('userName').textContent = user.nama;
+            document.getElementById('userRole').textContent = user.role === 'admin' ? 'Administrator' : 'Siswa';
+            document.getElementById('userInfo').classList.remove('hidden');
+            document.getElementById('userInfo').classList.add('flex');
+            
+            document.getElementById('loginSection').classList.add('hidden');
+            
+            if (user.role === 'admin') {
+                document.getElementById('adminDashboard').classList.remove('hidden');
+                document.getElementById('studentDashboard').classList.add('hidden');
+                loadDashboardData();
+            } else {
+                document.getElementById('studentDashboard').classList.remove('hidden');
+                document.getElementById('adminDashboard').classList.add('hidden');
+                loadStudentData(user.nis);
+            }
+        }
+
+        function logout() {
+            currentUser = null;
+            
+            document.getElementById('userInfo').classList.add('hidden');
+            document.getElementById('userInfo').classList.remove('flex');
+            document.getElementById('adminDashboard').classList.add('hidden');
+            document.getElementById('studentDashboard').classList.add('hidden');
+            
+            document.getElementById('loginSection').classList.remove('hidden');
+            document.getElementById('loginForm').reset();
+            
+            showSyncStatus('success', 'Logout berhasil! Sampai jumpa!');
+        }
+
+        // Update Date and Time
+        function updateDateTime() {
+            const now = new Date();
+            const timeOptions = { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false };
+            const dateOptions = { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' };
+            
+            const timeElement = document.getElementById('currentTime');
+            const dateElement = document.getElementById('currentDate');
+            
+            if (timeElement && dateElement) {
+                timeElement.textContent = now.toLocaleTimeString('id-ID', timeOptions);
+                dateElement.textContent = now.toLocaleDateString('id-ID', dateOptions);
+            }
+        }
+
+        function setTodayDate() {
+            const today = new Date().toISOString().split('T')[0];
+            const firstDayOfMonth = new Date(new Date().getFullYear(), new Date().getMonth(), 1).toISOString().split('T')[0];
+            
+            document.getElementById('tanggalAbsensi').value = today;
+            document.getElementById('newNilaiTanggal').value = today;
+            document.getElementById('tanggalMulai').value = firstDayOfMonth;
+            document.getElementById('tanggalSelesai').value = today;
+        }
+
+        // Tab Navigation
+        async function showTab(tabName) {
+            document.querySelectorAll('.tab-content').forEach(tab => {
+                tab.classList.add('hidden');
+            });
+            
+            document.querySelectorAll('.tab-btn').forEach(btn => {
+                btn.classList.remove('active', 'border-blue-500', 'text-blue-600');
+                btn.classList.add('text-gray-600');
+            });
+            
+            document.getElementById(tabName + 'Tab').classList.remove('hidden');
+            
+            // Find the clicked button (or default to the first one if called programmatically)
+            let clickedButton = event.target;
+            if (!clickedButton || !clickedButton.classList.contains('tab-btn')) {
+                clickedButton = document.querySelector(`.tab-btn[onclick*="showTab('${tabName}')"]`);
+            }
+            if (clickedButton) {
+                clickedButton.classList.add('active', 'border-blue-500', 'text-blue-600');
+                clickedButton.classList.remove('text-gray-600');
+            }
+            
+            switch(tabName) {
+                case 'dashboard':
+                    await loadDashboardData();
+                    break;
+                case 'siswa':
+                    await loadSiswaData();
+                    break;
+                case 'absensi':
+                    // No initial load, waits for class selection
+                    break;
+                case 'nilai':
+                    await loadNilaiData();
+                    await loadSiswaOptions();
+                    break;
+                case 'analisa':
+                    await updateAnalisa();
+                    break;
+                case 'materi':
+                    await loadMateriData();
+                    break;
+            }
+        }
+
+        // Dashboard Functions
+        async function loadDashboardData() {
+            siswaData = await fetchData('getSiswa');
+            absensiData = await fetchData('getAbsensi');
+
+            if (!siswaData || !absensiData) {
+                document.getElementById('totalSiswa').textContent = 'N/A';
+                document.getElementById('hadirHariIni').textContent = 'N/A';
+                document.getElementById('tidakHadir').textContent = 'N/A';
+                document.getElementById('persentaseKehadiran').textContent = 'N/A';
+                return;
+            }
+
+            const totalSiswa = siswaData.length;
+            const today = new Date().toISOString().split('T')[0];
+            const todayAbsensi = absensiData.filter(a => a.tanggal === today);
+            
+            const hadir = todayAbsensi.filter(a => a.status === 'Hadir').length;
+            const tidakHadir = todayAbsensi.filter(a => a.status !== 'Hadir').length;
+            const persentase = totalSiswa > 0 ? ((hadir / totalSiswa) * 100).toFixed(1) : 0;
+            
+            document.getElementById('totalSiswa').textContent = totalSiswa;
+            document.getElementById('hadirHariIni').textContent = hadir;
+            document.getElementById('tidakHadir').textContent = tidakHadir;
+            document.getElementById('persentaseKehadiran').textContent = persentase + '%';
+        }
+
+        // Student Dashboard Functions
+        async function loadStudentData(nis) {
+            siswaData = await fetchData('getSiswa');
+            absensiData = await fetchData('getAbsensi');
+            nilaiData = await fetchData('getNilai');
+            materiData = await fetchData('getMateri');
+
+            if (!siswaData || !absensiData || !nilaiData || !materiData) {
+                showSyncStatus('error', 'Gagal memuat data siswa.');
+                return;
+            }
+
+            const siswa = siswaData.find(s => s.nis === nis);
+            if (!siswa) {
+                showSyncStatus('error', 'Data siswa tidak ditemukan.');
+                return;
+            }
+            
+            document.getElementById('studentName').textContent = siswa.nama;
+            document.getElementById('studentClass').textContent = siswa.kelas;
+            document.getElementById('studentNIS').textContent = 'NIS: ' + siswa.nis;
+            
+            const studentAbsensi = absensiData.filter(a => a.nis === nis);
+            const hadir = studentAbsensi.filter(a => a.status === 'Hadir').length;
+            const sakit = studentAbsensi.filter(a => a.status === 'Sakit').length;
+            const izin = studentAbsensi.filter(a => a.status === 'Izin').length;
+            const alfa = studentAbsensi.filter(a => a.status === 'Alfa').length;
+            
+            document.getElementById('studentHadir').textContent = hadir;
+            document.getElementById('studentSakit').textContent = sakit;
+            document.getElementById('studentIzin').textContent = izin;
+            document.getElementById('studentAlfa').textContent = alfa;
+            
+            const totalDays = studentAbsensi.length;
+            const attendancePercentage = totalDays > 0 ? ((hadir / totalDays) * 100).toFixed(1) : 0;
+            document.getElementById('studentPersentase').textContent = attendancePercentage + '%';
+            
+            const progressBar = document.getElementById('attendanceProgress');
+            if (progressBar) {
+                setTimeout(() => {
+                    progressBar.style.width = attendancePercentage + '%';
+                }, 500);
+            }
+            
+            loadStudentGrades(nis);
+            loadStudentRecommendations(nis, attendancePercentage);
+            loadStudentAchievements(nis, attendancePercentage);
+            loadStudentGoals(nis, attendancePercentage);
+            loadStudentMateri(nis);
+            updateDailyQuote();
+        }
+
+        function loadStudentGrades(nis) {
+            const studentNilai = nilaiData.filter(n => n.nis === nis);
+            const nilaiList = document.getElementById('studentNilaiList');
+            
+            if (!nilaiList) return;
+            
+            nilaiList.innerHTML = '';
+            
+            if (studentNilai.length === 0) {
+                nilaiList.innerHTML = `
+                    <div class="text-center py-12 relative">
+                        <div class="absolute inset-0 bg-gradient-to-r from-blue-100 to-purple-100 rounded-2xl opacity-50"></div>
+                        <div class="relative z-10">
+                            <div class="text-8xl mb-6 animate-bounce">📚</div>
+                            <h4 class="text-2xl font-bold text-gray-800 mb-3">Siap untuk Berprestasi!</h4>
+                            <p class="text-lg font-medium text-gray-600 mb-2">Belum ada nilai yang tercatat</p>
+                            <p class="text-sm text-gray-500">Nilai akan muncul setelah guru menginput</p>
+                            <div class="mt-6 flex justify-center space-x-2">
+                                <span class="text-2xl animate-pulse">⭐</span>
+                                <span class="text-2xl animate-pulse" style="animation-delay: 0.5s;">🌟</span>
+                                <span class="text-2xl animate-pulse" style="animation-delay: 1s;">✨</span>
+                            </div>
+                        </div>
+                    </div>
+                `;
+                return;
+            }
+            
+            studentNilai.forEach((nilai, index) => {
+                const nilaiCard = document.createElement('div');
+                nilaiCard.className = 'bg-gradient-to-r from-white to-gray-50 rounded-2xl p-6 border-2 border-gray-100 card-hover transform transition-all duration-300 hover:scale-102 relative overflow-hidden';
+                
+                let gradeColor = 'text-red-600';
+                let gradeIcon = '😞';
+                let gradeBg = 'from-red-100 to-red-200';
+                let borderColor = 'border-red-300';
+                let motivationText = 'Tetap semangat! 💪';
+                
+                if (nilai.nilai >= 90) {
+                    gradeColor = 'text-purple-600';
+                    gradeIcon = '🏆';
+                    gradeBg = 'from-purple-100 to-purple-200';
+                    borderColor = 'border-purple-300';
+                    motivationText = 'Luar biasa! 🌟';
+                } else if (nilai.nilai >= 80) {
+                    gradeColor = 'text-green-600';
+                    gradeIcon = '🎉';
+                    gradeBg = 'from-green-100 to-green-200';
+                    borderColor = 'border-green-300';
+                    motivationText = 'Hebat sekali! 🎊';
+                } else if (nilai.nilai >= 70) {
+                    gradeColor = 'text-yellow-600';
+                    gradeIcon = '😊';
+                    gradeBg = 'from-yellow-100 to-yellow-200';
+                    borderColor = 'border-yellow-300';
+                    motivationText = 'Bagus! Terus tingkatkan! 📈';
+                }
+                
+                nilaiCard.innerHTML = `
+                    <div class="absolute top-0 right-0 w-20 h-20 bg-gradient-to-br ${gradeBg} rounded-full -translate-y-10 translate-x-10 opacity-30"></div>
+                    <div class="relative z-10">
+                        <div class="flex items-center justify-between mb-4">
+                            <div class="flex-1">
+                                <div class="flex items-center space-x-3 mb-3">
+                                    <span class="text-3xl">${gradeIcon}</span>
+                                    <div>
+                                        <h4 class="text-xl font-bold text-gray-800">${nilai.jenis}</h4>
+                                        <p class="text-sm text-gray-600">${nilai.materi || 'Penilaian Umum'}</p>
+                                    </div>
+                                </div>
+                                <div class="flex items-center space-x-2 text-sm text-gray-500">
+                                    <i class="fas fa-calendar-alt"></i>
+                                    <span>${new Date(nilai.tanggal).toLocaleDateString('id-ID', { 
+                                        weekday: 'long', 
+                                        year: 'numeric', 
+                                        month: 'long', 
+                                        day: 'numeric' 
+                                    })}</span>
+                                </div>
+                            </div>
+                            <div class="text-center">
+                                <div class="w-20 h-20 bg-gradient-to-br ${gradeBg} rounded-full flex items-center justify-center mb-2 shadow-lg">
+                                    <span class="text-3xl font-bold ${gradeColor}">${nilai.nilai}</span>
+                                </div>
+                                <div class="text-xs text-gray-500 font-medium">/ 100</div>
+                            </div>
+                        </div>
+                        
+                        <div class="bg-gradient-to-r ${gradeBg} rounded-xl p-3 ${borderColor} border-l-4">
+                            <p class="text-sm font-medium text-gray-700 text-center">
+                                ${motivationText}
+                            </p>
+                        </div>
+                    </div>
+                `;
+                
+                nilaiCard.style.animationDelay = `${index * 0.1}s`;
+                nilaiCard.classList.add('fade-in');
+                
+                nilaiList.appendChild(nilaiCard);
+            });
+            
+            const avgGrade = studentNilai.length > 0 ? (studentNilai.reduce((sum, n) => sum + n.nilai, 0) / studentNilai.length).toFixed(1) : 0;
+            const summaryCard = document.createElement('div');
+            summaryCard.className = 'bg-gradient-to-r from-indigo-500 to-purple-600 rounded-2xl p-6 text-white mt-6 relative overflow-hidden';
+            
+            let summaryIcon = '🎯';
+            let summaryMessage = 'Terus berjuang!';
+            if (avgGrade >= 90) {
+                summaryIcon = '👑';
+                summaryMessage = 'Kamu adalah juara!';
+            } else if (avgGrade >= 80) {
+                summaryIcon = '🌟';
+                summaryMessage = 'Prestasi yang membanggakan!';
+            } else if (avgGrade >= 70) {
+                summaryIcon = '💪';
+                summaryMessage = 'Terus tingkatkan!';
+            }
+            
+            summaryCard.innerHTML = `
+                <div class="absolute top-0 right-0 w-24 h-24 bg-white opacity-10 rounded-full -translate-y-12 translate-x-12"></div>
+                <div class="relative z-10 text-center">
+                    <div class="text-4xl mb-3">${summaryIcon}</div>
+                    <h4 class="text-2xl font-bold mb-2">Rata-rata Nilai</h4>
+                    <div class="text-5xl font-bold mb-3">${avgGrade}</div>
+                    <p class="text-lg font-medium opacity-90">${summaryMessage}</p>
+                    <div class="mt-4 text-sm opacity-75">
+                        Dari ${studentNilai.length} penilaian
+                    </div>
+                </div>
+            `;
+            
+            nilaiList.appendChild(summaryCard);
+        }
+
+        // Student Recommendations System
+        function loadStudentRecommendations(nis, attendancePercentage) {
+            const container = document.getElementById('studentRecommendations');
+            if (!container) return;
+            
+            const studentNilai = nilaiData.filter(n => n.nis === nis);
+            const avgGrade = studentNilai.length > 0 ? (studentNilai.reduce((sum, n) => sum + n.nilai, 0) / studentNilai.length) : 0;
+            
+            const recommendations = [];
+            
+            if (attendancePercentage < 80) {
+                recommendations.push({
+                    type: 'urgent', icon: '🚨', title: 'Tingkatkan Kehadiran Segera!', description: 'Kehadiranmu masih di bawah standar minimum',
+                    suggestions: ['Atur jadwal tidur yang teratur (tidur jam 21:00, bangun jam 05:00)', 'Siapkan seragam dan tas sekolah dari malam hari', 'Minta bantuan orang tua untuk membangunkan pagi', 'Cari teman untuk berangkat bersama ke sekolah', 'Konsultasi dengan guru BK jika ada masalah pribadi'],
+                    color: 'from-red-500 to-red-600', bgColor: 'from-red-50 to-red-100', borderColor: 'border-red-300'
+                });
+            } else if (attendancePercentage < 90) {
+                recommendations.push({
+                    type: 'warning', icon: '⏰', title: 'Konsistensi Kehadiran', description: 'Kehadiranmu sudah baik, tapi bisa lebih konsisten',
+                    suggestions: ['Buat reminder di HP untuk persiapan sekolah', 'Evaluasi penyebab ketidakhadiran yang masih terjadi', 'Komunikasikan dengan guru jika ada kendala', 'Bergabung dengan kelompok belajar untuk motivasi tambahan'],
+                    color: 'from-yellow-500 to-orange-500', bgColor: 'from-yellow-50 to-orange-100', borderColor: 'border-yellow-300'
+                });
+            } else {
+                recommendations.push({
+                    type: 'excellent', icon: '⭐', title: 'Kehadiran Luar Biasa!', description: 'Kamu adalah contoh kedisiplinan yang baik',
+                    suggestions: ['Pertahankan rutinitas harianmu yang sudah baik', 'Bantu teman-teman yang masih kesulitan dengan kehadiran', 'Jadilah role model untuk adik kelas', 'Fokus pada peningkatan kualitas pembelajaran'],
+                    color: 'from-green-500 to-green-600', bgColor: 'from-green-50 to-green-100', borderColor: 'border-green-300'
+                });
+            }
+            
+            if (avgGrade < 70) {
+                recommendations.push({
+                    type: 'academic', icon: '📚', title: 'Strategi Peningkatan Nilai', description: 'Mari fokus meningkatkan prestasi akademikmu',
+                    suggestions: ['Buat jadwal belajar harian minimal 2 jam di rumah', 'Identifikasi mata pelajaran yang paling sulit dan fokus di sana', 'Minta bantuan guru atau teman untuk materi yang tidak dipahami', 'Gunakan teknik belajar aktif: buat ringkasan, mind map, flashcard', 'Bergabung dengan kelompok belajar atau les tambahan', 'Evaluasi cara belajar dan cari metode yang paling cocok'],
+                    color: 'from-purple-500 to-purple-600', bgColor: 'from-purple-50 to-purple-100', borderColor: 'border-purple-300'
+                });
+            } else if (avgGrade < 80) {
+                recommendations.push({
+                    type: 'improvement', icon: '📈', title: 'Tingkatkan ke Level Berikutnya', description: 'Nilaimu sudah baik, saatnya menuju excellence!',
+                    suggestions: ['Tingkatkan kualitas catatan dan review materi secara berkala', 'Latih soal-soal yang lebih menantang', 'Diskusikan materi dengan teman untuk pemahaman lebih dalam', 'Manfaatkan sumber belajar online dan perpustakaan', 'Ikuti kompetisi akademik untuk mengasah kemampuan'],
+                    color: 'from-blue-500 to-blue-600', bgColor: 'from-blue-50 to-blue-100', borderColor: 'border-blue-300'
+                });
+            } else {
+                recommendations.push({
+                    type: 'excellence', icon: '🏆', title: 'Prestasi Gemilang!', description: 'Kamu sudah mencapai level excellence, pertahankan!',
+                    suggestions: ['Tantang dirimu dengan materi yang lebih advanced', 'Bantu teman-teman yang kesulitan sebagai tutor sebaya', 'Ikuti olimpiade atau kompetisi akademik', 'Kembangkan minat di bidang tertentu lebih mendalam', 'Mulai persiapkan diri untuk jenjang pendidikan selanjutnya'],
+                    color: 'from-indigo-500 to-purple-600', bgColor: 'from-indigo-50 to-purple-100', borderColor: 'border-indigo-300'
+                });
+            }
+            
+            const personalTips = {
+                icon: '🌟', title: 'Tips Pengembangan Diri', description: 'Saran untuk menjadi versi terbaik dari dirimu',
+                suggestions: ['Baca buku minimal 30 menit setiap hari untuk memperluas wawasan', 'Kembangkan hobi positif seperti olahraga, seni, atau musik', 'Latih kemampuan komunikasi dengan aktif dalam diskusi kelas', 'Belajar time management untuk menyeimbangkan belajar dan istirahat', 'Jaga kesehatan dengan makan bergizi dan olahraga teratur', 'Bangun networking positif dengan teman dan guru'],
+                color: 'from-teal-500 to-cyan-600', bgColor: 'from-teal-50 to-cyan-100', borderColor: 'border-teal-300'
+            };
+            recommendations.push(personalTips);
+            
+            container.innerHTML = '';
+            recommendations.forEach((rec, index) => {
+                const card = document.createElement('div');
+                card.className = `bg-gradient-to-br ${rec.bgColor} rounded-2xl p-6 border-2 ${rec.borderColor} card-hover relative overflow-hidden`;
+                
+                card.innerHTML = `
+                    <div class="absolute top-0 right-0 w-16 h-16 bg-white opacity-10 rounded-full -translate-y-8 translate-x-8"></div>
+                    <div class="relative z-10">
+                        <div class="flex items-start space-x-4 mb-4">
+                            <div class="text-3xl">${rec.icon}</div>
+                            <div class="flex-1">
+                                <h4 class="text-xl font-bold text-gray-800 mb-2">${rec.title}</h4>
+                                <p class="text-gray-700 text-sm mb-4">${rec.description}</p>
+                            </div>
+                        </div>
+                        
+                        <div class="bg-white rounded-xl p-4 shadow-sm">
+                            <h5 class="font-semibold text-gray-800 mb-3 flex items-center">
+                                <i class="fas fa-lightbulb mr-2 text-yellow-500"></i>
+                                Saran untuk Kamu:
+                            </h5>
+                            <ul class="space-y-2">
+                                ${rec.suggestions.slice(0, 4).map(suggestion => `
+                                    <li class="flex items-start space-x-2 text-sm text-gray-700">
+                                        <i class="fas fa-star text-yellow-400 mt-0.5 flex-shrink-0"></i>
+                                        <span>${suggestion}</span>
+                                    </li>
+                                `).join('')}
+                            </ul>
+                            ${rec.suggestions.length > 4 ? `
+                                <button onclick="showMoreSuggestions(this)" class="mt-3 text-blue-600 text-sm font-medium hover:text-blue-800 transition-colors duration-200">
+                                    <i class="fas fa-chevron-down mr-1"></i>Lihat ${rec.suggestions.length - 4} saran lainnya
+                                </button>
+                                <div class="hidden mt-2">
+                                    <ul class="space-y-2">
+                                        ${rec.suggestions.slice(4).map(suggestion => `
+                                            <li class="flex items-start space-x-2 text-sm text-gray-700">
+                                                <i class="fas fa-star text-yellow-400 mt-0.5 flex-shrink-0"></i>
+                                                <span>${suggestion}</span>
+                                            </li>
+                                        `).join('')}
+                                    </ul>
+                                </div>
+                            ` : ''}
+                        </div>
+                    </div>
+                `;
+                
+                card.style.animationDelay = `${index * 0.1}s`;
+                card.classList.add('fade-in');
+                
+                container.appendChild(card);
+            });
+        }
+        
+        function loadStudentAchievements(nis, attendancePercentage) {
+            const container = document.getElementById('studentAchievements');
+            if (!container) return;
+            
+            const studentNilai = nilaiData.filter(n => n.nis === nis);
+            const avgGrade = studentNilai.length > 0 ? (studentNilai.reduce((sum, n) => sum + n.nilai, 0) / studentNilai.length) : 0;
+            
+            const achievements = [];
+            
+            if (attendancePercentage >= 95) {
+                achievements.push({ icon: '🏆', title: 'Perfect Attendance', description: 'Kehadiran hampir sempurna!' });
+            } else if (attendancePercentage >= 90) {
+                achievements.push({ icon: '⭐', title: 'Siswa Rajin', description: 'Kehadiran sangat baik' });
+            }
+            
+            if (avgGrade >= 90) {
+                achievements.push({ icon: '🎓', title: 'Academic Excellence', description: 'Prestasi akademik luar biasa' });
+            } else if (avgGrade >= 80) {
+                achievements.push({ icon: '📚', title: 'Good Student', description: 'Prestasi akademik baik' });
+            }
+            
+            if (studentNilai.length >= 5) {
+                achievements.push({ icon: '💪', title: 'Active Learner', description: 'Aktif dalam pembelajaran' });
+            }
+            
+            if (achievements.length === 0) {
+                achievements.push({ icon: '🌱', title: 'Growing Learner', description: 'Terus berkembang dan belajar' });
+            }
+            
+            container.innerHTML = '';
+            achievements.forEach(achievement => {
+                const div = document.createElement('div');
+                div.className = 'bg-white bg-opacity-20 rounded-2xl p-4 backdrop-blur-sm';
+                div.innerHTML = `
+                    <div class="flex items-center space-x-3">
+                        <span class="text-3xl">${achievement.icon}</span>
+                        <div>
+                            <p class="font-semibold">${achievement.title}</p>
+                            <p class="text-sm opacity-90">${achievement.description}</p>
+                        </div>
+                    </div>
+                `;
+                container.appendChild(div);
+            });
+        }
+        
+        function loadStudentGoals(nis, attendancePercentage) {
+            const container = document.getElementById('studentGoals');
+            if (!container) return;
+            
+            const studentNilai = nilaiData.filter(n => n.nis === nis);
+            const avgGrade = studentNilai.length > 0 ? (studentNilai.reduce((sum, n) => sum + n.nilai, 0) / studentNilai.length) : 0;
+            
+            const goals = [
+                { icon: '📚', title: 'Kehadiran 95%', progress: Math.min(attendancePercentage, 95) / 95 * 100 },
+                { icon: '🎯', title: 'Nilai Rata-rata 85', progress: Math.min(avgGrade, 85) / 85 * 100 }
+            ];
+            
+            container.innerHTML = '';
+            goals.forEach(goal => {
+                const div = document.createElement('div');
+                div.className = 'bg-white bg-opacity-20 rounded-2xl p-4 backdrop-blur-sm';
+                div.innerHTML = `
+                    <div class="flex items-center justify-between">
+                        <div class="flex items-center space-x-3">
+                            <span class="text-2xl">${goal.icon}</span>
+                            <span class="font-semibold">${goal.title}</span>
+                        </div>
+                        <div class="w-16 h-2 bg-white bg-opacity-30 rounded-full overflow-hidden">
+                            <div class="h-full bg-white rounded-full transition-all duration-1000" style="width: ${goal.progress}%"></div>
+                        </div>
+                    </div>
+                `;
+                container.appendChild(div);
+            });
+        }
+        
+        function showMoreSuggestions(button) {
+            const hiddenDiv = button.nextElementSibling;
+            if (hiddenDiv.classList.contains('hidden')) {
+                hiddenDiv.classList.remove('hidden');
+                button.innerHTML = '<i class="fas fa-chevron-up mr-1"></i>Sembunyikan saran tambahan';
+            } else {
+                hiddenDiv.classList.add('hidden');
+                button.innerHTML = '<i class="fas fa-chevron-down mr-1"></i>Lihat saran lainnya';
+            }
+        }
+
+        // 30 Daily motivational quotes
+        function updateDailyQuote() {
+            const quotes = [
+                "Pendidikan adalah senjata paling ampuh yang bisa kamu gunakan untuk mengubah dunia.",
+                "Investasi terbaik adalah investasi pada diri sendiri melalui pendidikan.",
+                "Belajar tanpa berpikir itu sia-sia, berpikir tanpa belajar itu berbahaya.",
+                "Masa depan milik mereka yang percaya pada keindahan mimpi mereka.",
+                "Jangan pernah menyerah pada mimpimu. Terus berjuang dan percaya pada diri sendiri.",
+                "Kesuksesan adalah hasil dari persiapan, kerja keras, dan belajar dari kegagalan.",
+                "Pendidikan bukan persiapan untuk hidup; pendidikan adalah hidup itu sendiri.",
+                "Ilmu pengetahuan adalah cahaya yang menerangi jalan menuju kesuksesan.",
+                "Setiap hari adalah kesempatan baru untuk belajar sesuatu yang berharga.",
+                "Kegagalan adalah guru terbaik yang mengajarkan kita cara menuju kesuksesan.",
+                "Mimpi besar, bekerja keras, dan jangan pernah menyerah pada cita-citamu.",
+                "Belajar adalah harta yang tidak akan pernah bisa dicuri oleh siapapun.",
+                "Kesabaran dan ketekunan adalah kunci untuk membuka pintu kesuksesan.",
+                "Setiap langkah kecil dalam belajar akan membawa kamu menuju tujuan besar.",
+                "Jadilah seperti spons yang selalu haus akan ilmu pengetahuan baru.",
+                "Prestasi terbaik datang dari usaha yang tidak pernah berhenti.",
+                "Buku adalah jendela dunia, bacalah untuk melihat keajaiban pengetahuan.",
+                "Kerja keras hari ini adalah investasi untuk masa depan yang gemilang.",
+                "Jangan takut bertanya, karena pertanyaan adalah awal dari semua pengetahuan.",
+                "Setiap kesalahan adalah pelajaran berharga untuk menjadi lebih baik.",
+                "Fokus pada tujuanmu, dan biarkan semangat membawamu menuju kesuksesan.",
+                "Ilmu adalah cahaya yang akan menerangi jalan hidupmu selamanya.",
+                "Belajar dengan giat hari ini, nikmati hasilnya di masa depan.",
+                "Jangan pernah merasa terlambat untuk belajar, karena belajar tidak mengenal usia.",
+                "Keberhasilan dimulai dari niat baik dan usaha yang sungguh-sungguh.",
+                "Setiap hari adalah halaman baru dalam buku kehidupanmu, tulislah dengan indah.",
+                "Percaya pada kemampuanmu, karena kamu lebih kuat dari yang kamu kira.",
+                "Belajar adalah proses seumur hidup yang akan membuatmu terus berkembang.",
+                "Jangan bandingkan dirimu dengan orang lain, fokuslah pada kemajuanmu sendiri.",
+                "Masa depan cerah menanti mereka yang rajin belajar dan tidak pernah menyerah."
+            ];
+            
+            const today = new Date().getDate();
+            const todayQuote = quotes[(today - 1) % quotes.length];
+            
+            const quoteElement = document.getElementById('dailyQuote');
+            if (quoteElement) {
+                quoteElement.textContent = `"${todayQuote}"`;
+                quoteElement.nextElementSibling.textContent = `- Motivasi Harian`;
+            }
+            
+            const loginMotivation = document.getElementById('loginMotivation');
+            if (loginMotivation) {
+                loginMotivation.textContent = `"${todayQuote}"`;
+            }
+        }
+
+        // Siswa Management
+        async function loadSiswaData() {
+            siswaData = await fetchData('getSiswa');
+            const tbody = document.getElementById('siswaTableBody');
+            tbody.innerHTML = '';
+
+            if (!siswaData) return;
+            
+            siswaData.forEach(siswa => {
+                const row = document.createElement('tr');
+                row.className = 'hover:bg-gray-50 transition-colors duration-200';
+                row.innerHTML = `
+                    <td class="px-3 md:px-6 py-3 md:py-4 text-xs md:text-sm font-medium text-gray-900">${siswa.nis}</td>
+                    <td class="px-3 md:px-6 py-3 md:py-4 text-xs md:text-sm text-gray-900">
+                        <div class="truncate max-w-[120px] md:max-w-none" title="${siswa.nama}">${siswa.nama}</div>
+                    </td>
+                    <td class="px-3 md:px-6 py-3 md:py-4 text-xs md:text-sm text-gray-900">
+                        <span class="bg-blue-100 text-blue-800 px-2 py-1 rounded-full text-xs font-medium">${siswa.kelas}</span>
+                    </td>
+                    <td class="px-3 md:px-6 py-3 md:py-4 text-xs md:text-sm">
+                        <span class="bg-green-100 text-green-800 px-2 py-1 rounded-full text-xs font-medium">
+                            <i class="fas fa-check-circle mr-1"></i>
+                            <span class="hidden sm:inline">Aktif</span>
+                            <span class="sm:hidden">✓</span>
+                        </span>
+                    </td>
+                    <td class="px-3 md:px-6 py-3 md:py-4 text-xs md:text-sm">
+                        <div class="flex space-x-2">
+                            <button onclick="editSiswa('${siswa.nis}')" class="text-blue-600 hover:text-blue-800 p-2 transition-colors duration-200 min-h-[44px] min-w-[44px] flex items-center justify-center">
+                                <i class="fas fa-edit"></i>
+                            </button>
+                            <button onclick="deleteSiswa('${siswa.nis}')" class="text-red-600 hover:text-red-800 p-2 transition-colors duration-200 min-h-[44px] min-w-[44px] flex items-center justify-center">
+                                <i class="fas fa-trash"></i>
+                            </button>
+                        </div>
+                    </td>
+                `;
+                tbody.appendChild(row);
+            });
+        }
+
+        function showAddSiswaModal() {
+            document.getElementById('addSiswaModal').classList.remove('hidden');
+            document.getElementById('newSiswaNIS').readOnly = false; // Ensure editable for new
+            document.getElementById('addSiswaForm').dataset.editMode = 'false';
+            document.getElementById('addSiswaForm').reset();
+        }
+
+        async function handleAddSiswa(e) {
+            e.preventDefault();
+            const nis = document.getElementById('newSiswaNIS').value;
+            const nama = document.getElementById('newSiswaNama').value;
+            const kelas = document.getElementById('newSiswaKelas').value;
+            
+            const isEditMode = document.getElementById('addSiswaForm').dataset.editMode === 'true';
+
+            if (isEditMode) {
+                const result = await postData('updateSiswa', { originalNis: nis, newData: { nis, nama, kelas } });
+                if (result) {
+                    await loadSiswaData();
+                    closeModal('addSiswaModal');
+                }
+            } else {
+                const existingSiswa = siswaData.find(s => s.nis === nis);
+                if (existingSiswa) {
+                    showSyncStatus('error', 'NIS sudah ada!');
+                    return;
+                }
+                const result = await postData('addSiswa', { nis, nama, kelas });
+                if (result) {
+                    await loadSiswaData();
+                    closeModal('addSiswaModal');
+                    e.target.reset();
+                }
+            }
+        }
+
+        async function editSiswa(nis) {
+            const siswa = siswaData.find(s => s.nis === nis);
+            if (!siswa) {
+                showSyncStatus('error', 'Siswa tidak ditemukan.');
+                return;
+            }
+            
+            document.getElementById('newSiswaNIS').value = siswa.nis;
+            document.getElementById('newSiswaNama').value = siswa.nama;
+            document.getElementById('newSiswaKelas').value = siswa.kelas;
+            document.getElementById('newSiswaNIS').readOnly = true; // NIS cannot be changed in edit mode
+            document.getElementById('addSiswaModal').classList.remove('hidden');
+            document.getElementById('addSiswaForm').dataset.editMode = 'true';
+        }
+
+        async function deleteSiswa(nis) {
+            if (confirm('Yakin ingin menghapus siswa ini? Data absensi dan nilai juga akan terhapus.')) {
+                const result = await postData('deleteSiswa', { nis });
+                if (result) {
+                    await loadSiswaData();
+                    await loadDashboardData(); // Refresh dashboard stats
+                }
+            }
+        }
+
+        // Absensi Functions
+        async function loadAbsensiKelas() {
+            const tanggal = document.getElementById('tanggalAbsensi').value;
+            const kelas = document.getElementById('kelasAbsensi').value;
+            
+            if (!tanggal || !kelas) {
+                showSyncStatus('error', 'Pilih tanggal dan kelas terlebih dahulu!');
+                return;
+            }
+
+            siswaData = await fetchData('getSiswa');
+            absensiData = await fetchData('getAbsensi');
+
+            if (!siswaData || !absensiData) return;
+            
+            const siswaKelas = siswaData.filter(s => s.kelas === kelas);
+            const absensiList = document.getElementById('absensiList');
+            absensiList.innerHTML = '';
+            
+            if (siswaKelas.length === 0) {
+                absensiList.innerHTML = `
+                    <div class="text-center py-8 text-gray-500">
+                        <div class="text-4xl mb-2">👥</div>
+                        <p>Tidak ada siswa di kelas ${kelas}</p>
+                    </div>
+                `;
+                return;
+            }
+            
+            siswaKelas.forEach(siswa => {
+                const existingAbsensi = absensiData.find(a => 
+                    a.nis === siswa.nis && a.tanggal === tanggal
+                );
+                
+                const div = document.createElement('div');
+                div.className = 'bg-gray-50 border-2 border-gray-200 rounded-xl hover:border-blue-300 transition-all duration-300 p-4 md:p-6';
+                div.innerHTML = `
+                    <div class="space-y-4">
+                        <div class="flex items-center space-x-3 md:space-x-4">
+                            <div class="w-10 h-10 md:w-12 md:h-12 bg-gradient-to-r from-blue-500 to-purple-500 rounded-full flex items-center justify-center flex-shrink-0">
+                                <i class="fas fa-user text-white text-sm md:text-base"></i>
+                            </div>
+                            <div class="min-w-0 flex-1">
+                                <p class="font-semibold text-gray-900 text-sm md:text-base truncate">${siswa.nama}</p>
+                                <p class="text-xs md:text-sm text-gray-600">NIS: ${siswa.nis}</p>
+                            </div>
+                        </div>
+                        <div class="grid grid-cols-2 md:grid-cols-4 gap-2 md:gap-3">
+                            <label class="flex items-center justify-center cursor-pointer bg-white rounded-lg p-3 border-2 border-gray-200 hover:border-green-300 hover:bg-green-50 transition-colors min-h-[44px]">
+                                <input type="radio" name="absensi_${siswa.nis}" value="Hadir" 
+                                       ${existingAbsensi?.status === 'Hadir' ? 'checked' : ''} 
+                                       class="mr-2 text-green-600 focus:ring-green-500 w-4 h-4">
+                                <span class="text-green-600 font-medium text-sm">Hadir</span>
+                            </label>
+                            <label class="flex items-center justify-center cursor-pointer bg-white rounded-lg p-3 border-2 border-gray-200 hover:border-yellow-300 hover:bg-yellow-50 transition-colors min-h-[44px]">
+                                <input type="radio" name="absensi_${siswa.nis}" value="Sakit" 
+                                       ${existingAbsensi?.status === 'Sakit' ? 'checked' : ''} 
+                                       class="mr-2 text-yellow-600 focus:ring-yellow-500 w-4 h-4">
+                                <span class="text-yellow-600 font-medium text-sm">Sakit</span>
+                            </label>
+                            <label class="flex items-center justify-center cursor-pointer bg-white rounded-lg p-3 border-2 border-gray-200 hover:border-blue-300 hover:bg-blue-50 transition-colors min-h-[44px]">
+                                <input type="radio" name="absensi_${siswa.nis}" value="Izin" 
+                                       ${existingAbsensi?.status === 'Izin' ? 'checked' : ''} 
+                                       class="mr-2 text-blue-600 focus:ring-blue-500 w-4 h-4">
+                                <span class="text-blue-600 font-medium text-sm">Izin</span>
+                            </label>
+                            <label class="flex items-center justify-center cursor-pointer bg-white rounded-lg p-3 border-2 border-gray-200 hover:border-red-300 hover:bg-red-50 transition-colors min-h-[44px]">
+                                <input type="radio" name="absensi_${siswa.nis}" value="Alfa" 
+                                       ${existingAbsensi?.status === 'Alfa' ? 'checked' : ''} 
+                                       class="mr-2 text-red-600 focus:ring-red-500 w-4 h-4">
+                                <span class="text-red-600 font-medium text-sm">Alfa</span>
+                            </label>
+                        </div>
+                    </div>
+                `;
+                absensiList.appendChild(div);
+            });
+        }
+
+        async function simpanAbsensi() {
+            const tanggal = document.getElementById('tanggalAbsensi').value;
+            const kelas = document.getElementById('kelasAbsensi').value;
+            
+            if (!tanggal || !kelas) {
+                showSyncStatus('error', 'Pilih tanggal dan kelas terlebih dahulu!');
+                return;
+            }
+            
+            const siswaKelas = siswaData.filter(s => s.kelas === kelas);
+            const absensiToSave = [];
+            
+            siswaKelas.forEach(siswa => {
+                const radioButtons = document.getElementsByName(`absensi_${siswa.nis}`);
+                const selectedStatus = Array.from(radioButtons).find(r => r.checked)?.value;
+                
+                if (selectedStatus) {
+                    absensiToSave.push({
+                        nis: siswa.nis,
+                        nama: siswa.nama,
+                        kelas: siswa.kelas,
+                        tanggal: tanggal,
+                        status: selectedStatus
+                    });
+                }
+            });
+
+            if (absensiToSave.length === 0) {
+                showSyncStatus('error', 'Tidak ada status absensi yang dipilih untuk disimpan.');
+                return;
+            }
+            
+            const result = await postData('saveAbsensi', { absensi: absensiToSave, tanggal, kelas });
+            if (result) {
+                await loadDashboardData(); // Refresh dashboard stats
+                // Optionally, reload absensi kelas to show updated state
+                await loadAbsensiKelas();
+            }
+        }
+
+        // Nilai Functions
+        async function loadNilaiData() {
+            nilaiData = await fetchData('getNilai');
+            const tbody = document.getElementById('nilaiTableBody');
+            if (!tbody) return;
+            
+            tbody.innerHTML = '';
+
+            if (!nilaiData) return;
+            
+            nilaiData.forEach(nilai => {
+                const row = document.createElement('tr');
+                row.className = 'hover:bg-gray-50 transition-colors duration-200';
+                
+                let gradeColor = 'text-red-600 bg-red-100';
+                if (nilai.nilai >= 80) {
+                    gradeColor = 'text-green-600 bg-green-100';
+                } else if (nilai.nilai >= 70) {
+                    gradeColor = 'text-yellow-600 bg-yellow-100';
+                }
+                
+                row.innerHTML = `
+                    <td class="px-6 py-4 text-sm text-gray-900">${nilai.nama}</td>
+                    <td class="px-6 py-4 text-sm text-gray-900">
+                        <span class="bg-blue-100 text-blue-800 px-2 py-1 rounded-full text-xs font-medium">${nilai.kelas}</span>
+                    </td>
+                    <td class="px-6 py-4 text-sm text-gray-900">
+                        <span class="bg-purple-100 text-purple-800 px-2 py-1 rounded-full text-xs font-medium">${nilai.jenis}</span>
+                    </td>
+                    <td class="px-6 py-4 text-sm text-gray-900">${nilai.materi || '-'}</td>
+                    <td class="px-6 py-4 text-sm">
+                        <span class="px-3 py-1 rounded-full text-sm font-bold ${gradeColor}">${nilai.nilai}</span>
+                    </td>
+                    <td class="px-6 py-4 text-sm text-gray-900">${nilai.tanggal}</td>
+                    <td class="px-6 py-4 text-sm">
+                        <button onclick="editNilai('${nilai.nis}', '${nilai.jenis}', '${nilai.tanggal}')" class="text-blue-600 hover:text-blue-800 mr-3 transition-colors duration-200">
+                            <i class="fas fa-edit"></i>
+                        </button>
+                        <button onclick="deleteNilai('${nilai.nis}', '${nilai.jenis}', '${nilai.tanggal}')" class="text-red-600 hover:text-red-800 transition-colors duration-200">
+                            <i class="fas fa-trash"></i>
+                        </button>
+                    </td>
+                `;
+                tbody.appendChild(row);
+            });
+        }
+
+        async function loadSiswaOptions() {
+            siswaData = await fetchData('getSiswa');
+            const select = document.getElementById('newNilaiSiswa');
+            if (!select || !siswaData) return;
+            
+            select.innerHTML = '<option value="">Pilih Siswa</option>';
+            siswaData.forEach(siswa => {
+                const option = document.createElement('option');
+                option.value = siswa.nis;
+                option.textContent = `${siswa.nama} (${siswa.kelas})`;
+                select.appendChild(option);
+            });
+        }
+
+        function showAddNilaiModal() {
+            loadSiswaOptions();
+            document.getElementById('addNilaiModal').classList.remove('hidden');
+            document.getElementById('addNilaiForm').dataset.editMode = 'false';
+            document.getElementById('addNilaiForm').reset();
+            document.getElementById('materiField').classList.add('hidden'); // Hide materi field by default
+        }
+
+        async function handleAddNilai(e) {
+            e.preventDefault();
+            
+            const siswaSelect = document.getElementById('newNilaiSiswa');
+            const selectedSiswa = siswaData.find(s => s.nis === siswaSelect.value);
+            
+            if (!selectedSiswa) {
+                showSyncStatus('error', 'Pilih siswa terlebih dahulu!');
+                return;
+            }
+            
+            const nilaiRecord = {
+                nis: selectedSiswa.nis,
+                nama: selectedSiswa.nama,
+                kelas: selectedSiswa.kelas,
+                jenis: document.getElementById('newNilaiJenis').value,
+                materi: document.getElementById('newNilaiMateri').value || '',
+                nilai: parseInt(document.getElementById('newNilaiScore').value),
+                tanggal: document.getElementById('newNilaiTanggal').value
+            };
+            
+            const isEditMode = document.getElementById('addNilaiForm').dataset.editMode === 'true';
+
+            if (isEditMode) {
+                const originalNis = document.getElementById('addNilaiForm').dataset.originalNis;
+                const originalJenis = document.getElementById('addNilaiForm').dataset.originalJenis;
+                const originalTanggal = document.getElementById('addNilaiForm').dataset.originalTanggal;
+
+                const result = await postData('updateNilai', { 
+                    original: { nis: originalNis, jenis: originalJenis, tanggal: originalTanggal },
+                    newData: nilaiRecord
+                });
+                if (result) {
+                    await loadNilaiData();
+                    closeModal('addNilaiModal');
+                }
+            } else {
+                const result = await postData('addNilai', nilaiRecord);
+                if (result) {
+                    await loadNilaiData();
+                    closeModal('addNilaiModal');
+                    e.target.reset();
+                    document.getElementById('materiField').classList.add('hidden');
+                }
+            }
+        }
+
+        async function deleteNilai(nis, jenis, tanggal) {
+            if (confirm('Yakin ingin menghapus nilai ini?')) {
+                const result = await postData('deleteNilai', { nis, jenis, tanggal });
+                if (result) {
+                    await loadNilaiData();
+                }
+            }
+        }
+
+        // Analysis Functions
+        async function updateAnalisa() {
+            siswaData = await fetchData('getSiswa');
+            absensiData = await fetchData('getAbsensi');
+            nilaiData = await fetchData('getNilai');
+
+            if (!siswaData || !absensiData || !nilaiData) return;
+
+            const totalSiswa = siswaData.length;
+            const totalAbsensi = absensiData.length;
+            const hadirCount = absensiData.filter(a => a.status === 'Hadir').length;
+            const rataKehadiran = totalAbsensi > 0 ? ((hadirCount / totalAbsensi) * 100).toFixed(1) : 0;
+            
+            const totalNilai = nilaiData.length;
+            const sumNilai = nilaiData.reduce((sum, n) => sum + parseFloat(n.nilai), 0);
+            const rataNilai = totalNilai > 0 ? (sumNilai / totalNilai).toFixed(1) : 0;
+            
+            const kelasNilai = {};
+            nilaiData.forEach(n => {
+                if (!kelasNilai[n.kelas]) {
+                    kelasNilai[n.kelas] = [];
+                }
+                kelasNilai[n.kelas].push(n.nilai);
+            });
+            
+            let kelasTerbaik = '-';
+            let nilaiTertinggi = 0;
+            
+            Object.keys(kelasNilai).forEach(kelas => {
+                const rataKelas = kelasNilai[kelas].reduce((sum, n) => sum + n, 0) / kelasNilai[kelas].length;
+                if (rataKelas > nilaiTertinggi) {
+                    nilaiTertinggi = rataKelas;
+                    kelasTerbaik = kelas;
+                }
+            });
+            
+            document.getElementById('statTotalSiswa').textContent = totalSiswa;
+            document.getElementById('statRataKehadiran').textContent = rataKehadiran + '%';
+            document.getElementById('statRataNilai').textContent = rataNilai;
+            document.getElementById('statKelasTerbaik').textContent = kelasTerbaik;
+            
+            updateKelasAnalysis();
+            updateTeacherRecommendations(rataKehadiran, rataNilai);
+        }
+
+        async function updateKelasAnalysis() {
+            const container = document.getElementById('kelasAnalysisContainer');
+            if (!container) return;
+            
+            const filterKelas = document.getElementById('filterKelasAnalisa').value;
+            container.innerHTML = '';
+            
+            const kelasData = {};
+            
+            siswaData.forEach(siswa => {
+                if (!kelasData[siswa.kelas]) {
+                    kelasData[siswa.kelas] = {
+                        totalSiswa: 0,
+                        absensi: [],
+                        nilai: []
+                    };
+                }
+                kelasData[siswa.kelas].totalSiswa++;
+            });
+            
+            absensiData.forEach(absen => {
+                if (kelasData[absen.kelas]) {
+                    kelasData[absen.kelas].absensi.push(absen);
+                }
+            });
+            
+            nilaiData.forEach(nilai => {
+                if (kelasData[nilai.kelas]) {
+                    kelasData[nilai.kelas].nilai.push(nilai);
+                }
+            });
+            
+            const kelasToShow = filterKelas ? [filterKelas] : Object.keys(kelasData);
+            
+            if (kelasToShow.length === 0 || (filterKelas && !kelasData[filterKelas])) {
+                container.innerHTML = `
+                    <div class="col-span-full text-center py-12">
+                        <div class="text-6xl mb-4">📚</div>
+                        <h4 class="text-2xl font-bold text-gray-800 mb-2">Tidak Ada Data</h4>
+                        <p class="text-gray-600">Belum ada data untuk kelas yang dipilih</p>
+                    </div>
+                `;
+                return;
+            }
+            
+            kelasToShow.forEach(kelas => {
+                const data = kelasData[kelas];
+                const hadirCount = data.absensi.filter(a => a.status === 'Hadir').length;
+                const kehadiranPersen = data.absensi.length > 0 ? ((hadirCount / data.absensi.length) * 100).toFixed(1) : 0;
+                const rataNilai = data.nilai.length > 0 ? (data.nilai.reduce((sum, n) => sum + n.nilai, 0) / data.nilai.length).toFixed(1) : 0;
+                
+                const card = document.createElement('div');
+                card.className = 'bg-gradient-to-br from-indigo-50 to-purple-100 rounded-2xl p-6 border border-indigo-200 card-hover';
+                
+                let performanceColor = 'text-red-600';
+                let performanceIcon = '😞';
+                let performanceBg = 'from-red-100 to-red-200';
+                if (rataNilai >= 80) {
+                    performanceColor = 'text-green-600';
+                    performanceIcon = '🎉';
+                    performanceBg = 'from-green-100 to-green-200';
+                } else if (rataNilai >= 70) {
+                    performanceColor = 'text-yellow-600';
+                    performanceIcon = '😊';
+                    performanceBg = 'from-yellow-100 to-yellow-200';
+                }
+                
+                const isDetailedView = filterKelas && kelasToShow.length === 1;
+                
+                card.innerHTML = `
+                    <div class="text-center">
+                        <div class="text-4xl mb-3">${performanceIcon}</div>
+                        <h4 class="text-2xl font-bold text-gray-800 mb-4">Kelas ${kelas}</h4>
+                        
+                        <div class="space-y-3">
+                            <div class="bg-white rounded-xl p-3">
+                                <div class="text-2xl font-bold text-blue-600">${data.totalSiswa}</div>
+                                <div class="text-sm text-gray-600">Total Siswa</div>
+                            </div>
+                            
+                            <div class="bg-white rounded-xl p-3">
+                                <div class="text-2xl font-bold text-green-600">${kehadiranPersen}%</div>
+                                <div class="text-sm text-gray-600">Kehadiran</div>
+                            </div>
+                            
+                            <div class="bg-white rounded-xl p-3">
+                                <div class="text-2xl font-bold ${performanceColor}">${rataNilai}</div>
+                                <div class="text-sm text-gray-600">Rata² Nilai</div>
+                            </div>
+                            
+                            ${isDetailedView ? `
+                                <div class="bg-gradient-to-r ${performanceBg} rounded-xl p-4 mt-4">
+                                    <h5 class="font-bold text-gray-800 mb-2">Status Kelas:</h5>
+                                    <p class="text-sm text-gray-700">
+                                        ${kehadiranPersen >= 90 ? '✅ Kehadiran Excellent' : kehadiranPersen >= 80 ? '⚠️ Kehadiran Perlu Ditingkatkan' : '🚨 Kehadiran Rendah'}
+                                    </p>
+                                    <p class="text-sm text-gray-700">
+                                        ${rataNilai >= 80 ? '🏆 Prestasi Sangat Baik' : rataNilai >= 70 ? '📈 Prestasi Cukup Baik' : '📚 Perlu Bimbingan Intensif'}
+                                    </p>
+                                </div>
+                            ` : ''}
+                        </div>
+                        
+                        <div class="mt-4 text-xs text-gray-500">
+                            <i class="fas fa-chart-line mr-1"></i>
+                            ${data.nilai.length} nilai tercatat
+                        </div>
+                    </div>
+                `;
+                
+                container.appendChild(card);
+            });
+        }
+
+        async function updateTeacherRecommendations(rataKehadiran, rataNilai) {
+            const container = document.getElementById('teacherRecommendations');
+            if (!container) return;
+            
+            container.innerHTML = '';
+            
+            const recommendations = [];
+            
+            if (rataKehadiran < 80) {
+                recommendations.push({
+                    type: 'urgent', icon: '🚨', title: 'Kehadiran Rendah - Tindakan Segera!', description: 'Tingkat kehadiran di bawah 80% memerlukan perhatian khusus',
+                    actions: ['Hubungi orang tua siswa yang sering tidak hadir', 'Buat program motivasi kehadiran dengan reward', 'Identifikasi penyebab ketidakhadiran (transportasi, ekonomi, dll)', 'Koordinasi dengan BK untuk home visit', 'Buat jadwal konseling individual'],
+                    color: 'from-red-500 to-red-600', bgColor: 'from-red-50 to-red-100', borderColor: 'border-red-300'
+                });
+            } else if (rataKehadiran < 90) {
+                recommendations.push({
+                    type: 'warning', icon: '⚠️', title: 'Kehadiran Perlu Ditingkatkan', description: 'Kehadiran cukup baik tapi masih bisa diperbaiki',
+                    actions: ['Monitor siswa dengan kehadiran rendah', 'Buat sistem reminder untuk siswa', 'Komunikasi rutin dengan orang tua', 'Evaluasi metode pembelajaran agar lebih menarik'],
+                    color: 'from-yellow-500 to-orange-500', bgColor: 'from-yellow-50 to-orange-100', borderColor: 'border-yellow-300'
+                });
+            } else {
+                recommendations.push({
+                    type: 'good', icon: '✅', title: 'Kehadiran Sangat Baik!', description: 'Pertahankan tingkat kehadiran yang excellent',
+                    actions: ['Berikan apresiasi kepada siswa rajin', 'Jadikan kelas sebagai contoh untuk kelas lain', 'Dokumentasikan best practice kehadiran', 'Libatkan siswa dalam mentoring kelas lain'],
+                    color: 'from-green-500 to-green-600', bgColor: 'from-green-50 to-green-100', borderColor: 'border-green-300'
+                });
+            }
+            
+            if (rataNilai < 70) {
+                recommendations.push({
+                    type: 'urgent', icon: '📚', title: 'Prestasi Akademik Perlu Perhatian Khusus', description: 'Rata-rata nilai di bawah 70 memerlukan intervensi segera',
+                    actions: ['Buat program remedial intensif', 'Identifikasi siswa yang membutuhkan bimbingan khusus', 'Evaluasi metode mengajar dan materi pembelajaran', 'Koordinasi dengan guru mata pelajaran lain', 'Libatkan tutor sebaya untuk peer learning', 'Rapat dengan orang tua untuk strategi belajar di rumah'],
+                    color: 'from-purple-500 to-purple-600', bgColor: 'from-purple-50 to-purple-100', borderColor: 'border-purple-300'
+                });
+            } else if (rataNilai < 80) {
+                recommendations.push({
+                    type: 'warning', icon: '📈', title: 'Tingkatkan Prestasi Akademik', description: 'Nilai cukup baik, fokus pada peningkatan kualitas',
+                    actions: ['Buat program pengayaan untuk siswa berprestasi', 'Identifikasi mata pelajaran yang perlu diperkuat', 'Variasikan metode pembelajaran', 'Buat kelompok belajar antar siswa', 'Evaluasi dan perbaiki sistem penilaian'],
+                    color: 'from-blue-500 to-blue-600', bgColor: 'from-blue-50 to-blue-100', borderColor: 'border-blue-300'
+                });
+            } else {
+                recommendations.push({
+                    type: 'excellent', icon: '🏆', title: 'Prestasi Akademik Luar Biasa!', description: 'Siswa menunjukkan performa akademik yang sangat baik',
+                    actions: ['Berikan tantangan pembelajaran yang lebih tinggi', 'Libatkan siswa dalam kompetisi akademik', 'Jadikan siswa sebagai tutor untuk kelas lain', 'Dokumentasikan strategi pembelajaran yang berhasil', 'Berikan penghargaan dan apresiasi'],
+                    color: 'from-indigo-500 to-purple-600', bgColor: 'from-indigo-50 to-purple-100', borderColor: 'border-indigo-300'
+                });
+            }
+            
+            const siswaBerisiko = [];
+            const today = new Date();
+            const oneWeekAgo = new Date(today.getTime() - 7 * 24 * 60 * 60 * 1000);
+            
+            siswaData.forEach(siswa => {
+                const siswaAbsensi = absensiData.filter(a => a.nis === siswa.nis);
+                const recentAbsensi = siswaAbsensi.filter(a => new Date(a.tanggal) >= oneWeekAgo);
+                const hadirRecent = recentAbsensi.filter(a => a.status === 'Hadir').length;
+                const kehadiranPersen = recentAbsensi.length > 0 ? (hadirRecent / recentAbsensi.length) * 100 : 100;
+                
+                const siswaNilai = nilaiData.filter(n => n.nis === siswa.nis);
+                const rataNilaiSiswa = siswaNilai.length > 0 ? siswaNilai.reduce((sum, n) => sum + n.nilai, 0) / siswaNilai.length : 0;
+                
+                if (kehadiranPersen < 80 || rataNilaiSiswa < 70) {
+                    siswaBerisiko.push({
+                        ...siswa,
+                        kehadiran: kehadiranPersen.toFixed(1),
+                        rataNilai: rataNilaiSiswa.toFixed(1),
+                        masalah: kehadiranPersen < 80 ? 'Kehadiran Rendah' : 'Nilai Rendah'
+                    });
+                }
+            });
+            
+            if (siswaBerisiko.length > 0) {
+                recommendations.push({
+                    type: 'attention', icon: '👥', title: `${siswaBerisiko.length} Siswa Memerlukan Perhatian Khusus`, description: 'Daftar siswa yang perlu mendapat bimbingan intensif',
+                    actions: siswaBerisiko.map(s => `${s.nama} (${s.kelas}) - ${s.masalah}: Kehadiran ${s.kehadiran}%, Nilai ${s.rataNilai}`),
+                    color: 'from-orange-500 to-red-500', bgColor: 'from-orange-50 to-red-100', borderColor: 'border-orange-300'
+                });
+            }
+            
+            recommendations.forEach((rec, index) => {
+                const card = document.createElement('div');
+                card.className = `bg-gradient-to-br ${rec.bgColor} rounded-2xl p-6 border-2 ${rec.borderColor} card-hover relative overflow-hidden`;
+                
+                card.innerHTML = `
+                    <div class="absolute top-0 right-0 w-20 h-20 bg-white opacity-10 rounded-full -translate-y-10 translate-x-10"></div>
+                    <div class="relative z-10">
+                        <div class="flex items-start space-x-4 mb-4">
+                            <div class="text-4xl">${rec.icon}</div>
+                            <div class="flex-1">
+                                <h4 class="text-xl font-bold text-gray-800 mb-2">${rec.title}</h4>
+                                <p class="text-gray-700 text-sm mb-4">${rec.description}</p>
+                            </div>
+                        </div>
+                        
+                        <div class="bg-white rounded-xl p-4 shadow-sm">
+                            <h5 class="font-semibold text-gray-800 mb-3 flex items-center">
+                                <i class="fas fa-clipboard-list mr-2 text-gray-600"></i>
+                                Tindakan yang Disarankan:
+                            </h5>
+                            <ul class="space-y-2">
+                                ${rec.actions.map(action => `
+                                    <li class="flex items-start space-x-2 text-sm text-gray-700">
+                                        <i class="fas fa-check-circle text-green-500 mt-0.5 flex-shrink-0"></i>
+                                        <span>${action}</span>
+                                    </li>
+                                `).join('')}
+                            </ul>
+                        </div>
+                        
+                        <div class="mt-4 flex justify-between items-center">
+                            <div class="text-xs text-gray-500">
+                                <i class="fas fa-clock mr-1"></i>
+                                Prioritas: ${rec.type === 'urgent' ? 'Tinggi' : rec.type === 'warning' ? 'Sedang' : 'Rendah'}
+                            </div>
+                            <button class="bg-gradient-to-r ${rec.color} text-white px-4 py-2 rounded-lg text-sm font-medium hover:shadow-lg transition-all duration-300 transform hover:scale-105">
+                                <i class="fas fa-arrow-right mr-1"></i>
+                                Tindak Lanjuti
+                            </button>
+                        </div>
+                    </div>
+                `;
+                
+                card.style.animationDelay = `${index * 0.1}s`;
+                card.classList.add('fade-in');
+                
+                container.appendChild(card);
+            });
+        }
+
+        // Enhanced Report Functions with PDF and Excel
+        async function generateLaporanAbsensi(format) {
+            const tanggalMulai = document.getElementById('tanggalMulai').value;
+            const tanggalSelesai = document.getElementById('tanggalSelesai').value;
+            const kelas = document.getElementById('kelasLaporan').value;
+            
+            if (!tanggalMulai || !tanggalSelesai) {
+                showSyncStatus('error', 'Pilih rentang tanggal terlebih dahulu!');
+                return;
+            }
+            
+            const filteredData = await fetchData('getAbsensiReport', { startDate: tanggalMulai, endDate: tanggalSelesai, kelas });
+            
+            if (!filteredData || filteredData.length === 0) {
+                showSyncStatus('error', 'Tidak ada data absensi untuk periode yang dipilih!');
+                return;
+            }
+            
+            if (format === 'pdf') {
+                generateAbsensiPDF(filteredData, tanggalMulai, tanggalSelesai, kelas);
+            } else {
+                generateAbsensiExcel(filteredData, tanggalMulai, tanggalSelesai, kelas);
+            }
+        }
+
+        function generateAbsensiPDF(data, startDate, endDate, kelas) {
+            const { jsPDF } = window.jspdf;
+            const doc = new jsPDF();
+            
+            doc.setFillColor(59, 130, 246);
+            doc.rect(0, 0, 210, 30, 'F');
+            
+            doc.setTextColor(255, 255, 255);
+            doc.setFontSize(20);
+            doc.text('LAPORAN ABSENSI SISWA', 105, 15, { align: 'center' });
+            doc.setFontSize(12);
+            doc.text('MTs Miftahul Huda', 105, 22, { align: 'center' });
+            
+            doc.setTextColor(0, 0, 0);
+            doc.setFontSize(10);
+            doc.text(`Periode: ${startDate} s/d ${endDate}`, 20, 40);
+            doc.text(`Kelas: ${kelas || 'Semua Kelas'}`, 20, 45);
+            doc.text(`Tanggal Cetak: ${new Date().toLocaleDateString('id-ID')}`, 20, 50);
+            
+            doc.setFillColor(229, 231, 235);
+            doc.rect(20, 60, 170, 10, 'F');
+            doc.setFontSize(9);
+            doc.text('NIS', 25, 67);
+            doc.text('Nama', 50, 67);
+            doc.text('Kelas', 100, 67);
+            doc.text('Tanggal', 125, 67);
+            doc.text('Status', 160, 67);
+            
+            let yPos = 75;
+            data.forEach((row, index) => {
+                if (yPos > 270) {
+                    doc.addPage();
+                    yPos = 20;
+                }
+                
+                if (index % 2 === 0) {
+                    doc.setFillColor(248, 250, 252);
+                    doc.rect(20, yPos - 5, 170, 8, 'F');
+                }
+                
+                let statusColor = [0, 0, 0];
+                if (row.status === 'Hadir') statusColor = [34, 197, 94];
+                else if (row.status === 'Sakit') statusColor = [251, 146, 60];
+                else if (row.status === 'Izin') statusColor = [59, 130, 246];
+                else if (row.status === 'Alfa') statusColor = [239, 68, 68];
+                
+                doc.setTextColor(0, 0, 0);
+                doc.text(row.nis, 25, yPos);
+                doc.text(row.nama.substring(0, 20), 50, yPos);
+                doc.text(row.kelas, 100, yPos);
+                doc.text(row.tanggal, 125, yPos);
+                
+                doc.setTextColor(...statusColor);
+                doc.text(row.status, 160, yPos);
+                
+                yPos += 8;
+            });
+            
+            doc.setTextColor(128, 128, 128);
+            doc.setFontSize(8);
+            doc.text(`Generated by Sistem Informasi Akademik - ${new Date().toLocaleString('id-ID')}`, 105, 290, { align: 'center' });
+            
+            doc.save(`Laporan_Absensi_${startDate}_${endDate}.pdf`);
+            showSyncStatus('success', 'Laporan PDF berhasil didownload!');
+        }
+
+        function generateAbsensiExcel(data, startDate, endDate, kelas) {
+            const wb = XLSX.utils.book_new();
+            
+            const headerData = [
+                ['LAPORAN ABSENSI SISWA'],
+                ['MTs Miftahul Huda'],
+                [''],
+                [`Periode: ${startDate} s/d ${endDate}`],
+                [`Kelas: ${kelas || 'Semua Kelas'}`],
+                [`Tanggal Cetak: ${new Date().toLocaleDateString('id-ID')}`],
+                [''],
+                ['NIS', 'Nama', 'Kelas', 'Tanggal', 'Status']
+            ];
+            
+            const tableData = data.map(row => [
+                row.nis, row.nama, row.kelas, row.tanggal, row.status
+            ]);
+            
+            const wsData = [...headerData, ...tableData];
+            const ws = XLSX.utils.aoa_to_sheet(wsData);
+            
+            ws['!cols'] = [
+                { width: 15 }, { width: 25 }, { width: 10 }, { width: 15 }, { width: 12 }
+            ];
+            
+            ws['!merges'] = [
+                { s: { r: 0, c: 0 }, e: { r: 0, c: 4 } },
+                { s: { r: 1, c: 0 }, e: { r: 1, c: 4 } }
+            ];
+            
+            XLSX.utils.book_append_sheet(wb, ws, 'Laporan Absensi');
+            XLSX.writeFile(wb, `Laporan_Absensi_${startDate}_${endDate}.xlsx`);
+            showSyncStatus('success', 'Laporan Excel berhasil didownload!');
+        }
+
+        async function generateLaporanNilai(format) {
+            const kelas = document.getElementById('kelasLaporanNilai').value;
+            const jenis = document.getElementById('jenisLaporanNilai').value;
+            
+            const filteredData = await fetchData('getNilaiReport', { kelas, jenis });
+            
+            if (!filteredData || filteredData.length === 0) {
+                showSyncStatus('error', 'Tidak ada data nilai untuk filter yang dipilih!');
+                return;
+            }
+            
+            if (format === 'pdf') {
+                generateNilaiPDF(filteredData, kelas, jenis);
+            } else {
+                generateNilaiExcel(filteredData, kelas, jenis);
+            }
+        }
+
+        function generateNilaiPDF(data, kelas, jenis) {
+            const { jsPDF } = window.jspdf;
+            const doc = new jsPDF();
+            
+            doc.setFillColor(147, 51, 234);
+            doc.rect(0, 0, 210, 30, 'F');
+            
+            doc.setTextColor(255, 255, 255);
+            doc.setFontSize(20);
+            doc.text('LAPORAN NILAI SISWA', 105, 15, { align: 'center' });
+            doc.setFontSize(12);
+            doc.text('MTs Miftahul Huda', 105, 22, { align: 'center' });
+            
+            doc.setTextColor(0, 0, 0);
+            doc.setFontSize(10);
+            doc.text(`Kelas: ${kelas || 'Semua Kelas'}`, 20, 40);
+            doc.text(`Jenis: ${jenis || 'Semua Jenis'}`, 20, 45);
+            doc.text(`Tanggal Cetak: ${new Date().toLocaleDateString('id-ID')}`, 20, 50);
+            
+            doc.setFillColor(229, 231, 235);
+            doc.rect(20, 60, 170, 10, 'F');
+            doc.setFontSize(8);
+            doc.text('NIS', 25, 67);
+            doc.text('Nama', 45, 67);
+            doc.text('Kelas', 85, 67);
+            doc.text('Jenis', 105, 67);
+            doc.text('Materi', 125, 67);
+            doc.text('Nilai', 155, 67);
+            doc.text('Tanggal', 175, 67);
+            
+            let yPos = 75;
+            data.forEach((row, index) => {
+                if (yPos > 270) {
+                    doc.addPage();
+                    yPos = 20;
+                }
+                
+                if (index % 2 === 0) {
+                    doc.setFillColor(248, 250, 252);
+                    doc.rect(20, yPos - 5, 170, 8, 'F');
+                }
+                
+                let gradeColor = [239, 68, 68];
+                if (row.nilai >= 80) gradeColor = [34, 197, 94];
+                else if (row.nilai >= 70) gradeColor = [251, 146, 60];
+                
+                doc.setTextColor(0, 0, 0);
+                doc.text(row.nis, 25, yPos);
+                doc.text(row.nama.substring(0, 15), 45, yPos);
+                doc.text(row.kelas, 85, yPos);
+                doc.text(row.jenis, 105, yPos);
+                doc.text((row.materi || '').substring(0, 10), 125, yPos);
+                doc.text(row.tanggal, 175, yPos);
+                
+                doc.setTextColor(...gradeColor);
+                doc.text(row.nilai.toString(), 155, yPos);
+                
+                yPos += 8;
+            });
+            
+            doc.setTextColor(128, 128, 128);
+            doc.setFontSize(8);
+            doc.text(`Generated by Sistem Informasi Akademik - ${new Date().toLocaleString('id-ID')}`, 105, 290, { align: 'center' });
+            
+            doc.save(`Laporan_Nilai_${kelas || 'semua'}_${jenis || 'semua'}.pdf`);
+            showSyncStatus('success', 'Laporan PDF berhasil didownload!');
+        }
+
+        function generateNilaiExcel(data, kelas, jenis) {
+            const wb = XLSX.utils.book_new();
+            
+            const headerData = [
+                ['LAPORAN NILAI SISWA'],
+                ['MTs Miftahul Huda'],
+                [''],
+                [`Kelas: ${kelas || 'Semua Kelas'}`],
+                [`Jenis: ${jenis || 'Semua Jenis'}`],
+                [`Tanggal Cetak: ${new Date().toLocaleDateString('id-ID')}`],
+                [''],
+                ['NIS', 'Nama', 'Kelas', 'Jenis', 'Materi', 'Nilai', 'Tanggal']
+            ];
+            
+            const tableData = data.map(row => [
+                row.nis, row.nama, row.kelas, row.jenis, row.materi || '', row.nilai, row.tanggal
+            ]);
+            
+            const wsData = [...headerData, ...tableData];
+            const ws = XLSX.utils.aoa_to_sheet(wsData);
+            
+            ws['!cols'] = [
+                { width: 15 }, { width: 25 }, { width: 10 }, { width: 12 }, 
+                { width: 20 }, { width: 10 }, { width: 15 }
+            ];
+            
+            ws['!merges'] = [
+                { s: { r: 0, c: 0 }, e: { r: 0, c: 6 } },
+                { s: { r: 1, c: 0 }, e: { r: 1, c: 6 } }
+            ];
+            
+            XLSX.utils.book_append_sheet(wb, ws, 'Laporan Nilai');
+            XLSX.writeFile(wb, `Laporan_Nilai_${kelas || 'semua'}_${jenis || 'semua'}.xlsx`);
+            showSyncStatus('success', 'Laporan Excel berhasil didownload!');
+        }
+
+        function editNilai(nis, jenis, tanggal) {
+            const nilai = nilaiData.find(n => n.nis === nis && n.jenis === jenis && n.tanggal === tanggal);
+            if (!nilai) {
+                showSyncStatus('error', 'Nilai tidak ditemukan.');
+                return;
+            }
+            
+            loadSiswaOptions(); // Ensure siswa options are loaded
+            document.getElementById('newNilaiSiswa').value = nilai.nis;
+            document.getElementById('newNilaiJenis').value = nilai.jenis;
+            document.getElementById('newNilaiMateri').value = nilai.materi || '';
+            document.getElementById('newNilaiScore').value = nilai.nilai;
+            document.getElementById('newNilaiTanggal').value = nilai.tanggal;
+            
+            if (nilai.jenis === 'Tugas') {
+                document.getElementById('materiField').classList.remove('hidden');
+                document.getElementById('newNilaiMateri').required = true;
+            } else {
+                document.getElementById('materiField').classList.add('hidden');
+                document.getElementById('newNilaiMateri').required = false;
+            }
+            
+            document.getElementById('addNilaiForm').dataset.editMode = 'true';
+            document.getElementById('addNilaiForm').dataset.originalNis = nis;
+            document.getElementById('addNilaiForm').dataset.originalJenis = jenis;
+            document.getElementById('addNilaiForm').dataset.originalTanggal = tanggal;
+            
+            document.getElementById('addNilaiModal').classList.remove('hidden');
+        }
+
+        // Utility Functions
+        function showSyncStatus(type, message) {
+            const statusDiv = document.getElementById('syncStatus');
+            const messageSpan = document.getElementById('syncMessage');
+            
+            statusDiv.className = `sync-status sync-${type}`;
+            messageSpan.textContent = message;
+            statusDiv.classList.remove('hidden');
+            
+            setTimeout(() => {
+                statusDiv.classList.add('hidden');
+            }, 3000);
+        }
+
+        function closeModal(modalId) {
+            document.getElementById(modalId).classList.add('hidden');
+            const form = document.querySelector(`#${modalId} form`);
+            if (form) {
+                form.reset();
+                const nisField = document.getElementById('newSiswaNIS');
+                if (nisField) {
+                    nisField.readOnly = false;
+                }
+                // Clear edit mode flags
+                delete form.dataset.editMode;
+                delete form.dataset.originalNis;
+                delete form.dataset.originalJenis;
+                delete form.dataset.originalTanggal;
+            }
+        }
+
+        // Materials Functions
+        function showUploadMateriModal() {
+            document.getElementById('uploadMateriModal').classList.remove('hidden');
+            document.getElementById('uploadMateriForm').dataset.editMode = 'false';
+            document.getElementById('uploadMateriForm').reset();
+            document.getElementById('newMateriFile').required = true; // File is required for new upload
+        }
+
+        async function handleUploadMateri(e) {
+            e.preventDefault();
+            
+            const judul = document.getElementById('newMateriJudul').value;
+            const deskripsi = document.getElementById('newMateriDeskripsi').value;
+            const mataPelajaran = document.getElementById('newMateriMapel').value;
+            const kelas = document.getElementById('newMateriKelas').value;
+            const fileInput = document.getElementById('newMateriFile');
+            
+            const isEditMode = document.getElementById('uploadMateriForm').dataset.editMode === 'true';
+            let file = null;
+
+            if (!isEditMode) { // File is only required for new upload
+                if (!fileInput.files[0]) {
+                    showSyncStatus('error', 'Pilih file terlebih dahulu!');
+                    return;
+                }
+                file = fileInput.files[0];
+                const maxSize = 10 * 1024 * 1024; // 10MB
+                if (file.size > maxSize) {
+                    showSyncStatus('error', 'Ukuran file terlalu besar! Maksimal 10MB');
+                    return;
+                }
+            }
+
+            const materiPayload = {
+                judul: judul,
+                deskripsi: deskripsi,
+                mataPelajaran: mataPelajaran,
+                kelas: kelas,
+                uploadBy: currentUser.nama,
+                tanggalUpload: new Date().toISOString().split('T')[0],
+            };
+
+            let result = null;
+            if (isEditMode) {
+                const originalId = document.getElementById('uploadMateriForm').dataset.originalId;
+                materiPayload.id = originalId; // Ensure ID is passed for update
+                if (file) { // If a new file is selected during edit
+                    result = await uploadFile('updateMateriWithFile', file, materiPayload);
+                } else { // If no new file, just update metadata
+                    result = await postData('updateMateriMetadata', materiPayload);
+                }
+            } else {
+                result = await uploadFile('uploadMateri', file, materiPayload);
+            }
+            
+            if (result) {
+                await loadMateriData();
+                closeModal('uploadMateriModal');
+                e.target.reset();
+            }
+        }
+
+        async function loadMateriData() {
+            materiData = await fetchData('getMateri');
+            const materiList = document.getElementById('materiList');
+            if (!materiList) return;
+            
+            materiList.innerHTML = '';
+
+            if (!materiData || materiData.length === 0) {
+                materiList.innerHTML = `
+                    <div class="col-span-full text-center py-12">
+                        <div class="text-6xl mb-4">📚</div>
+                        <h4 class="text-2xl font-bold text-gray-800 mb-2">Belum Ada Materi</h4>
+                        <p class="text-gray-600">Upload materi pembelajaran pertama Anda</p>
+                    </div>
+                `;
+                return;
+            }
+            
+            materiData.forEach(materi => {
+                const card = createMateriCard(materi, currentUser.role);
+                materiList.appendChild(card);
+            });
+        }
+
+        function createMateriCard(materi, userType) {
+            const card = document.createElement('div');
+            card.className = 'bg-gradient-to-br from-white to-gray-50 rounded-2xl p-6 border-2 border-gray-100 card-hover transform transition-all duration-300 hover:scale-102 relative overflow-hidden shadow-lg';
+            
+            let fileIcon = 'fas fa-file';
+            let fileColor = 'text-gray-500';
+            let fileBg = 'bg-gray-100';
+            
+            switch(materi.fileType) {
+                case 'pdf': fileIcon = 'fas fa-file-pdf'; fileColor = 'text-red-500'; fileBg = 'bg-red-100'; break;
+                case 'doc': case 'docx': fileIcon = 'fas fa-file-word'; fileColor = 'text-blue-500'; fileBg = 'bg-blue-100'; break;
+                case 'ppt': case 'pptx': fileIcon = 'fas fa-file-powerpoint'; fileColor = 'text-orange-500'; fileBg = 'bg-orange-100'; break;
+                case 'jpg': case 'jpeg': case 'png': case 'gif': fileIcon = 'fas fa-file-image'; fileColor = 'text-green-500'; fileBg = 'bg-green-100'; break;
+            }
+            
+            card.innerHTML = `
+                <div class="absolute top-0 right-0 w-20 h-20 bg-gradient-to-br from-blue-100 to-purple-100 rounded-full -translate-y-10 translate-x-10 opacity-30"></div>
+                <div class="relative z-10">
+                    <div class="flex items-start justify-between mb-4">
+                        <div class="w-12 h-12 ${fileBg} rounded-xl flex items-center justify-center">
+                            <i class="${fileIcon} text-xl ${fileColor}"></i>
+                        </div>
+                        <div class="flex items-center space-x-2">
+                            <span class="bg-blue-100 text-blue-800 px-2 py-1 rounded-full text-xs font-medium">${materi.kelas}</span>
+                            <span class="bg-purple-100 text-purple-800 px-2 py-1 rounded-full text-xs font-medium">${materi.mataPelajaran}</span>
+                        </div>
+                    </div>
+                    
+                    <h4 class="text-lg font-bold text-gray-800 mb-2 line-clamp-2">${materi.judul}</h4>
+                    <p class="text-sm text-gray-600 mb-4 line-clamp-3">${materi.deskripsi}</p>
+                    
+                    <div class="space-y-2 mb-4">
+                        <div class="flex items-center justify-between text-xs text-gray-500">
+                            <span><i class="fas fa-file mr-1"></i>${materi.fileName}</span>
+                            <span>${materi.fileSize}</span>
+                        </div>
+                        <div class="flex items-center justify-between text-xs text-gray-500">
+                            <span><i class="fas fa-user mr-1"></i>${materi.uploadBy}</span>
+                            <span><i class="fas fa-calendar mr-1"></i>${new Date(materi.tanggalUpload).toLocaleDateString('id-ID')}</span>
+                        </div>
+                        <div class="flex items-center justify-between text-xs text-gray-500">
+                            <span><i class="fas fa-download mr-1"></i>${materi.downloadCount} downloads</span>
+                        </div>
+                    </div>
+                    
+                    <div class="flex space-x-2">
+                        ${userType === 'siswa' ? `
+                            <button onclick="downloadMateri('${materi.id}')" class="flex-1 bg-gradient-to-r from-green-500 to-green-600 hover:from-green-600 hover:to-green-700 text-white py-2 px-4 rounded-xl font-medium transition-all duration-300 transform hover:scale-105 text-sm">
+                                <i class="fas fa-download mr-2"></i>Download
+                            </button>
+                        ` : `
+                            <button onclick="editMateri('${materi.id}')" class="flex-1 bg-gradient-to-r from-blue-500 to-blue-600 hover:from-blue-600 hover:to-blue-700 text-white py-2 px-4 rounded-xl font-medium transition-all duration-300 transform hover:scale-105 text-sm">
+                                <i class="fas fa-edit mr-2"></i>Edit
+                            </button>
+                            <button onclick="deleteMateri('${materi.id}')" class="flex-1 bg-gradient-to-r from-red-500 to-red-600 hover:from-red-600 hover:to-red-700 text-white py-2 px-4 rounded-xl font-medium transition-all duration-300 transform hover:scale-105 text-sm">
+                                <i class="fas fa-trash mr-2"></i>Hapus
+                            </button>
+                        `}
+                    </div>
+                </div>
+            `;
+            
+            return card;
+        }
+
+        async function filterMateri() {
+            const mataPelajaran = document.getElementById('filterMataPelajaran').value;
+            const kelas = document.getElementById('filterKelasMateri').value;
+            
+            materiData = await fetchData('getMateri'); // Re-fetch all materi to ensure latest data
+            if (!materiData) return;
+
+            let filteredData = materiData;
+            
+            if (mataPelajaran) {
+                filteredData = filteredData.filter(m => m.mataPelajaran === mataPelajaran);
+            }
+            
+            if (kelas) {
+                filteredData = filteredData.filter(m => m.kelas === kelas || m.kelas === 'Semua');
+            }
+            
+            const materiList = document.getElementById('materiList');
+            materiList.innerHTML = '';
+            
+            if (filteredData.length === 0) {
+                materiList.innerHTML = `
+                    <div class="col-span-full text-center py-12">
+                        <div class="text-6xl mb-4">🔍</div>
+                        <h4 class="text-2xl font-bold text-gray-800 mb-2">Tidak Ada Materi</h4>
+                        <p class="text-gray-600">Tidak ada materi yang sesuai dengan filter</p>
+                    </div>
+                `;
+                return;
+            }
+            
+            filteredData.forEach(materi => {
+                const card = createMateriCard(materi, currentUser.role);
+                materiList.appendChild(card);
+            });
+        }
+
+        async function loadStudentMateri(nis) {
+            siswaData = await fetchData('getSiswa');
+            materiData = await fetchData('getMateri');
+
+            if (!siswaData || !materiData) return;
+
+            const siswa = siswaData.find(s => s.nis === nis);
+            if (!siswa) return;
+            
+            const studentMateriList = document.getElementById('studentMateriList');
+            if (!studentMateriList) return;
+            
+            const availableMateri = materiData.filter(m => 
+                m.kelas === siswa.kelas || m.kelas === 'Semua'
+            );
+            
+            studentMateriList.innerHTML = '';
+            
+            if (availableMateri.length === 0) {
+                studentMateriList.innerHTML = `
+                    <div class="col-span-full text-center py-12 relative">
+                        <div class="absolute inset-0 bg-gradient-to-r from-blue-100 to-purple-100 rounded-2xl opacity-50"></div>
+                        <div class="relative z-10">
+                            <div class="text-8xl mb-6 animate-bounce">📚</div>
+                            <h4 class="text-2xl font-bold text-gray-800 mb-3">Belum Ada Materi</h4>
+                            <p class="text-lg font-medium text-gray-600 mb-2">Materi pembelajaran akan muncul di sini</p>
+                            <p class="text-sm text-gray-500">Guru akan mengupload materi untuk kelas ${siswa.kelas}</p>
+                        </div>
+                    </div>
+                `;
+                return;
+            }
+            
+            availableMateri.forEach(materi => {
+                const card = createMateriCard(materi, 'siswa');
+                studentMateriList.appendChild(card);
+            });
+        }
+
+        async function searchStudentMateri() {
+            const searchTerm = document.getElementById('searchMateri').value.toLowerCase();
+            const siswa = siswaData.find(s => s.nis === currentUser.nis);
+            if (!siswa) return;
+            
+            materiData = await fetchData('getMateri'); // Re-fetch all materi
+            if (!materiData) return;
+
+            let filteredData = materiData.filter(m => 
+                (m.kelas === siswa.kelas || m.kelas === 'Semua') &&
+                (m.judul.toLowerCase().includes(searchTerm) || 
+                 m.deskripsi.toLowerCase().includes(searchTerm) ||
+                 m.mataPelajaran.toLowerCase().includes(searchTerm))
+            );
+            
+            const mataPelajaran = document.getElementById('filterMataPelajaranSiswa').value;
+            if (mataPelajaran) {
+                filteredData = filteredData.filter(m => m.mataPelajaran === mataPelajaran);
+            }
+            
+            const studentMateriList = document.getElementById('studentMateriList');
+            studentMateriList.innerHTML = '';
+            
+            if (filteredData.length === 0) {
+                studentMateriList.innerHTML = `
+                    <div class="col-span-full text-center py-12">
+                        <div class="text-6xl mb-4">🔍</div>
+                        <h4 class="text-2xl font-bold text-gray-800 mb-2">Tidak Ditemukan</h4>
+                        <p class="text-gray-600">Tidak ada materi yang sesuai dengan pencarian</p>
+                    </div>
+                `;
+                return;
+            }
+            
+            filteredData.forEach(materi => {
+                const card = createMateriCard(materi, 'siswa');
+                studentMateriList.appendChild(card);
+            });
+        }
+
+        function filterStudentMateri() {
+            searchStudentMateri();
+        }
+
+        async function downloadMateri(materiId) {
+            const materi = materiData.find(m => m.id === materiId);
+            if (!materi) {
+                showSyncStatus('error', 'Materi tidak ditemukan.');
+                return;
+            }
+            
+            showSyncStatus('loading', `Menyiapkan download ${materi.fileName}...`);
+            
+            const result = await fetchData('downloadMateri', { id: materiId });
+            
+            if (result && result.downloadUrl) {
+                const a = document.createElement('a');
+                a.href = result.downloadUrl;
+                a.target = '_blank'; // Open in new tab
+                a.download = materi.fileName; // Suggest filename
+                document.body.appendChild(a);
+                a.click();
+                document.body.removeChild(a);
+
+                // Update download count via Apps Script
+                await postData('incrementDownloadCount', { id: materiId });
+                
+                showSyncStatus('success', `${materi.fileName} berhasil diunduh!`);
+                
+                // Refresh the display to show updated download count
+                if (currentUser.role === 'siswa') {
+                    await loadStudentMateri(currentUser.nis);
+                } else {
+                    await loadMateriData();
+                }
+            } else {
+                showSyncStatus('error', 'Gagal mendapatkan link download.');
+            }
+        }
+
+        function editMateri(materiId) {
+            const materi = materiData.find(m => m.id === materiId);
+            if (!materi) {
+                showSyncStatus('error', 'Materi tidak ditemukan.');
+                return;
+            }
+            
+            document.getElementById('newMateriJudul').value = materi.judul;
+            document.getElementById('newMateriDeskripsi').value = materi.deskripsi;
+            document.getElementById('newMateriMapel').value = materi.mataPelajaran;
+            document.getElementById('newMateriKelas').value = materi.kelas;
+            document.getElementById('newMateriFile').required = false; // File is optional in edit mode
+            
+            document.getElementById('uploadMateriForm').dataset.editMode = 'true';
+            document.getElementById('uploadMateriForm').dataset.originalId = materiId;
+            
+            document.getElementById('uploadMateriModal').classList.remove('hidden');
+        }
+
+        async function deleteMateri(materiId) {
+            if (confirm('Yakin ingin menghapus materi ini? File juga akan dihapus dari Google Drive.')) {
+                const result = await postData('deleteMateri', { id: materiId });
+                if (result) {
+                    await loadMateriData();
+                }
+            }
+        }
+    </script>
+</body>
+</html>
